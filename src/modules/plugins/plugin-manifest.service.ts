@@ -508,9 +508,6 @@ export class PluginManifestService {
       description_localizations: spec.descriptionLocalizations,
       options,
       ...(required !== undefined && { default_member_permissions: required.toString() }),
-      // Guild-install only, same reasoning as `Command.toJSON`: a plugin command
-      // has no meaning in a DM, and letting it be listed there turns "run /ban in
-      // a DM" into a message about servers the member is already looking at.
       integration_types: [ApplicationIntegrationType.GuildInstall],
       ...(spec.guildOnly && { contexts: [InteractionContextType.Guild] }),
     } as RESTPostAPIChatInputApplicationCommandsJSONBody;

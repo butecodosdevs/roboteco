@@ -173,25 +173,15 @@ export class CommandHandler {
     return {
       ...json,
       options: [...(json.options ?? []), ...subcommands, ...groups],
-      // Every command in this bot is guild-scoped: none of them make sense in a
-      // DM (moderation, tickets, logs all need a server). Without this, an app
-      // whose install page offers user-install gets its global commands listed in
-      // DMs too, where the handler has no guild and answers "only works inside a
-      // server" — a message that reads as a bug because the member can plainly see
-      // the server they are in.
+      // Without this, an app that offers user-install lists its commands in DMs and in servers
+      // the bot isn't in, where every guild-only command can only refuse.
       integration_types: [ApplicationIntegrationType.GuildInstall],
       ...(this.meta.guildOnly && { contexts: [InteractionContextType.Guild] }),
     };
   }
 
   handle(interaction: ChatInputCommandInteraction): Promise<unknown> {
-    // `inGuild`, not `inCachedGuild`: the question is "was this used inside a
-    // server?", and `inCachedGuild` additionally requires the guild object to be
-    // in this process's cache. A bot that was invited while the pod was down, or
-    // that restarts into a guild it never saw a `GuildCreate` for, answers
-    // `/command` with "only works inside a server" while the member is looking at
-    // the server. `inGuild` reads `guildId`, which the interaction always carries.
-    if (this.meta.guildOnly && !interaction.inGuild()) {
+    if (this.meta.guildOnly && !interaction.inCachedGuild()) {
       return interaction.reply({
         content: t(interaction.locale, 'errors.guildOnly'),
         flags: MessageFlags.Ephemeral,

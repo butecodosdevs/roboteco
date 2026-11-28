@@ -68,7 +68,6 @@ export class ContextMenuHandler {
   }
 
   toJSON(): RESTPostAPIContextMenuApplicationCommandsJSONBody {
-    // Guild-only, same reasoning as `Command.toJSON`.
     return {
       ...this.data.toJSON(),
       integration_types: [ApplicationIntegrationType.GuildInstall],
@@ -77,8 +76,7 @@ export class ContextMenuHandler {
   }
 
   handle(interaction: ContextMenuCommandInteraction): Promise<unknown> {
-    // See `Command.handle` for why this is `inGuild` and not `inCachedGuild`.
-    if (!interaction.inGuild()) {
+    if (!interaction.inCachedGuild()) {
       return interaction.reply({
         content: t(interaction.locale, 'errors.guildOnly'),
         flags: MessageFlags.Ephemeral,

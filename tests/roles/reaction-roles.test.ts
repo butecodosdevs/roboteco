@@ -63,7 +63,6 @@ async function run(
   const member = await s.guild.members.fetch('200000000000000901');
   const replies: string[] = [];
   await new CommandHandler(command as never).handle({
-    inGuild: () => true,
     inCachedGuild: () => true,
     guild: s.guild,
     guildId: s.guild.id,

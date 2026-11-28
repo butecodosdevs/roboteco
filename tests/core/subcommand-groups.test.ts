@@ -33,7 +33,6 @@ function call(
   created.push(guildId);
   const replies: unknown[] = [];
   const interaction = {
-    inGuild: () => true,
     inCachedGuild: () => true,
     guildId,
     guild: { id: guildId, preferredLocale: 'en-US', members: { me: null } },
