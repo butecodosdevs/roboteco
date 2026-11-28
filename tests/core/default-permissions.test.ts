@@ -161,6 +161,7 @@ test('the Timeout menu is refused the same way, before its form opens', async ()
   const shown: unknown[] = [];
   const replies: { content: string }[] = [];
   const interaction = {
+    inGuild: () => true,
     inCachedGuild: () => true,
     user: member.user,
     locale: 'en-US',

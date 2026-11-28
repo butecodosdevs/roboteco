@@ -31,6 +31,7 @@ function interaction(
   return {
     replies,
     value: moderator.then((member: any) => ({
+      inGuild: () => true,
       inCachedGuild: () => true,
       guild: s.guild,
       guildId: s.guild.id,
