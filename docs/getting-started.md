@@ -99,4 +99,5 @@ Two more are for the [plugin](concepts/plugins.md#recorded-discord-payloads) tes
 | `pnpm prod:up` / `prod:logs` | Build and start `compose.prod.yaml` / follow the bot's logs |
 | `pnpm plugins:build` | Build the example WASM plugin and the test fixtures into `plugins/dist/` |
 | `pnpm plugin check\|run\|click\|submit\|event\|job\|schema` | Validate a plugin; run its commands, buttons, forms, events and jobs without Discord; export the contract's JSON Schema ([plugins](concepts/plugins.md#quick-start)) |
-| `pnpm db:push` / `db:studio` | Sync the schema without a migration (local only) / browse data |
+| `pnpm db:studio` | Browse and edit the data in Drizzle Studio ([details](concepts/database.md#browsing-the-data)) |
+| `pnpm db:push` | Sync the schema without a migration (throwaway local experiments only) |

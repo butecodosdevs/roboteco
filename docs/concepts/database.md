@@ -25,7 +25,19 @@ Anything that must survive a restart: per-server settings (the honeypot channel)
   - Discord IDs (snowflakes) stored as `text`;
   - `createdAt` on every table.
 - **Per-server settings** are columns on `guilds`. Read and write them with `getGuildSettings(guildId)` and `updateGuildSettings(guildId, locale, changes)` from `src/db/index.ts`. The update is an upsert, because servers joined before a feature existed have no row yet. These two helpers are the one exception to keeping queries in services. Reads are cached in memory for 5 minutes, and `updateGuildSettings` clears the entry, so always write settings through it. A direct `db.update(schema.guilds)` would be served stale for up to 5 minutes.
-- `pnpm db:studio` opens a browser UI for the data.
+
+### Browsing the data
+
+`pnpm db:studio` starts [Drizzle Studio](https://orm.drizzle.team/drizzle-studio/overview) against the database in `DATABASE_URL` (from `.env`). Open https://local.drizzle.studio: the page is hosted by Drizzle, but it talks to a server on your machine (`127.0.0.1:4983`), so the data never leaves it. Stop it with Ctrl+C.
+
+```sh
+pnpm services:up   # Postgres must be running
+pnpm db:studio
+```
+
+- Edits in Studio are real writes, with no undo.
+- Studio bypasses `updateGuildSettings`, so the bot keeps serving a `guilds` row you changed by hand from its cache for up to 5 minutes. Restart the bot, or change settings through the bot's commands instead.
+- It is for local development. In production Postgres is not published outside the Docker network; to look at data there, use `docker compose -f compose.prod.yaml exec postgres psql -U roboteco roboteco`.
 
 ## Example: a `tags` table
 
