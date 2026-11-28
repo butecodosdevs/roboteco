@@ -77,8 +77,8 @@ export class ContextMenuHandler {
   }
 
   handle(interaction: ContextMenuCommandInteraction): Promise<unknown> {
-    // See `Command.handle` for why this is `inGuild` and not `inCachedGuild`.
-    if (!interaction.inGuild()) {
+    // See `Command.handle` for why this is `inCachedGuild` and not `inGuild`.
+    if (!interaction.inCachedGuild()) {
       return interaction.reply({
         content: t(interaction.locale, 'errors.guildOnly'),
         flags: MessageFlags.Ephemeral,

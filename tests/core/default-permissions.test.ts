@@ -43,7 +43,6 @@ async function slash(
   const replies: { content: string; flags?: number }[] = [];
   const interaction = {
     inCachedGuild: () => true,
-    inGuild: () => true,
     guild: s.guild,
     guildId: s.guild.id,
     member,
@@ -161,7 +160,6 @@ test('the Timeout menu is refused the same way, before its form opens', async ()
   const shown: unknown[] = [];
   const replies: { content: string }[] = [];
   const interaction = {
-    inGuild: () => true,
     inCachedGuild: () => true,
     user: member.user,
     locale: 'en-US',

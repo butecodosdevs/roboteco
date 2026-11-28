@@ -185,13 +185,13 @@ export class CommandHandler {
   }
 
   handle(interaction: ChatInputCommandInteraction): Promise<unknown> {
-    // `inGuild`, not `inCachedGuild`: the question is "was this used inside a
-    // server?", and `inCachedGuild` additionally requires the guild object to be
-    // in this process's cache. A bot that was invited while the pod was down, or
-    // that restarts into a guild it never saw a `GuildCreate` for, answers
-    // `/command` with "only works inside a server" while the member is looking at
-    // the server. `inGuild` reads `guildId`, which the interaction always carries.
-    if (this.meta.guildOnly && !interaction.inGuild()) {
+    // `inCachedGuild`, not `inGuild`: handlers receive `GuildInteraction`, which
+    // promises a non-null `interaction.guild`, and ~20 of them dereference it
+    // (`interaction.guild.preferredLocale`, `.members.me`, `.channels`). `inGuild`
+    // only checks `guildId`, so it would let a guild that is not in the cache reach
+    // a handler that then throws on a null guild. Keeping the rows in the `guilds`
+    // table current is `GuildsModule.onReady`'s job, not this guard's.
+    if (this.meta.guildOnly && !interaction.inCachedGuild()) {
       return interaction.reply({
         content: t(interaction.locale, 'errors.guildOnly'),
         flags: MessageFlags.Ephemeral,
@@ -209,9 +209,8 @@ export class CommandHandler {
   }
 
   autocomplete(interaction: AutocompleteInteraction): Promise<unknown> {
-    // Same guard as `handle`: an uncached guild must not silently return no
-    // suggestions to a member who is typing in a server.
-    if (this.meta.guildOnly && !interaction.inGuild()) return interaction.respond([]);
+    // Same guard as `handle`, for the same reason.
+    if (this.meta.guildOnly && !interaction.inCachedGuild()) return interaction.respond([]);
     if (this.missingPermissions(interaction) !== null) return interaction.respond([]);
     const handler = this.handlerFor(this.keyOf(interaction));
     if (!handler?.autocomplete) return interaction.respond([]);
