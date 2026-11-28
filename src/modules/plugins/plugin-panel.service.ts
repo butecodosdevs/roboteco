@@ -181,26 +181,18 @@ export class PluginPanelService {
   }
 
   /**
-   * A deploy is a bulk PUT, so Discord replaces whatever is not in the body. Disabled commands are
-   * left out on purpose: that is what makes the toggle reach Discord. Context menus go in too: a
-   * deploy that only sent slash commands deleted every plugin menu, and the bot's own.
+   * The same list `pnpm deploy-commands` sends. A deploy is a bulk PUT, so anything left out is
+   * deleted from Discord. Turned-off commands stay in and answer that they are off.
    */
   async deploy(id?: string): Promise<{ commands: number; guild: string; plugin: number | null }> {
-    const disabled = new Set(this.toggles.disabled());
-    // The catalog is what core handed over at boot; a disabled command is left out on purpose, so
-    // the toggle reaches Discord. Context menus of built-ins come from the same list.
-    const body: RegisteredCommand[] = this.catalog
-      .commands()
-      .filter((command) => !disabled.has(command.name));
+    const body: RegisteredCommand[] = [...this.catalog.commands()];
     let plugin: number | null = null;
     for (const loaded of this.registry.all()) {
       const specs: RegisteredCommand[] = [
-        ...loaded.commands
-          .filter((spec) => !disabled.has(spec.name))
-          .map((spec): RegisteredCommand => this.manifests.toCommandJSON(spec)),
-        ...loaded.contextMenus
-          .filter((spec) => !disabled.has(spec.name))
-          .map((spec): RegisteredCommand => this.manifests.toContextMenuJSON(spec)),
+        ...loaded.commands.map((spec): RegisteredCommand => this.manifests.toCommandJSON(spec)),
+        ...loaded.contextMenus.map(
+          (spec): RegisteredCommand => this.manifests.toContextMenuJSON(spec),
+        ),
       ];
       body.push(...specs);
       if (loaded.id === id) plugin = specs.length;

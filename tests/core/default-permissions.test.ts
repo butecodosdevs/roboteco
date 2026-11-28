@@ -43,6 +43,7 @@ async function slash(
   const replies: { content: string; flags?: number }[] = [];
   const interaction = {
     inCachedGuild: () => true,
+    inGuild: () => true,
     guild: s.guild,
     guildId: s.guild.id,
     member,

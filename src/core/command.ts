@@ -13,6 +13,7 @@ import {
 } from 'discord.js';
 import { t } from '@/i18n';
 import { Cooldowns, replyCooldown } from './cooldown';
+import { panelGateway, refuseDisabled } from './panel-gateway';
 import { lacksDefaultPermissions, refuseMissing } from './permissions';
 import type { Type } from './types';
 
@@ -173,24 +174,16 @@ export class CommandHandler {
     return {
       ...json,
       options: [...(json.options ?? []), ...subcommands, ...groups],
-      // Every command in this bot is guild-scoped: none of them make sense in a
-      // DM (moderation, tickets, logs all need a server). Without this, an app
-      // whose install page offers user-install gets its global commands listed in
-      // DMs too, where the handler has no guild and answers "only works inside a
-      // server" — a message that reads as a bug because the member can plainly see
-      // the server they are in.
+      // Without this, an app that offers user-install lists its commands in DMs and in servers
+      // the bot isn't in, where every guild-only command can only refuse.
       integration_types: [ApplicationIntegrationType.GuildInstall],
       ...(this.meta.guildOnly && { contexts: [InteractionContextType.Guild] }),
     };
   }
 
   handle(interaction: ChatInputCommandInteraction): Promise<unknown> {
-    // `inCachedGuild`, not `inGuild`: handlers receive `GuildInteraction`, which
-    // promises a non-null `interaction.guild`, and ~20 of them dereference it
-    // (`interaction.guild.preferredLocale`, `.members.me`, `.channels`). `inGuild`
-    // only checks `guildId`, so it would let a guild that is not in the cache reach
-    // a handler that then throws on a null guild. Keeping the rows in the `guilds`
-    // table current is `GuildsModule.onReady`'s job, not this guard's.
+    const disabled = refuseDisabled(this.name, interaction);
+    if (disabled) return disabled;
     if (this.meta.guildOnly && !interaction.inCachedGuild()) {
       return interaction.reply({
         content: t(interaction.locale, 'errors.guildOnly'),
@@ -209,7 +202,7 @@ export class CommandHandler {
   }
 
   autocomplete(interaction: AutocompleteInteraction): Promise<unknown> {
-    // Same guard as `handle`, for the same reason.
+    if (panelGateway()?.isDisabled(this.name)) return interaction.respond([]);
     if (this.meta.guildOnly && !interaction.inCachedGuild()) return interaction.respond([]);
     if (this.missingPermissions(interaction) !== null) return interaction.respond([]);
     const handler = this.handlerFor(this.keyOf(interaction));

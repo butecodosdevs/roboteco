@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, resolve } from 'node:path';
 import type { Client } from 'discord.js';
+import { ZodError } from 'zod';
 import { isCacheReady } from '@/cache';
 import { config } from '@/config';
 import { reportError } from '@/logger';
@@ -19,6 +20,7 @@ const webDir = resolve('web');
 const maxJsonBytes = 64 * 1024;
 
 class BodyTooLarge extends Error {}
+class BadBody extends Error {}
 
 /** Reads the request into memory. JSON bodies are parsed; anything else arrives as a Buffer. */
 async function readBody(request: IncomingMessage, limit: number): Promise<unknown> {
@@ -33,7 +35,11 @@ async function readBody(request: IncomingMessage, limit: number): Promise<unknow
   if (length === 0) return undefined;
   const raw = Buffer.concat(chunks);
   if (!request.headers['content-type']?.includes('json')) return raw;
-  return JSON.parse(raw.toString('utf8'));
+  try {
+    return JSON.parse(raw.toString('utf8'));
+  } catch {
+    throw new BadBody();
+  }
 }
 
 async function serveStatic(path: string, response: ServerResponse): Promise<boolean> {
@@ -83,6 +89,12 @@ export function startHttpServer(client: Client, port: number): Server {
       if (request.method === 'GET' && (await serveStatic(url.pathname, response))) return;
       response.writeHead(404).end();
     } catch (error) {
+      if (error instanceof BadBody || error instanceof ZodError) {
+        response
+          .writeHead(400, { 'content-type': 'application/json' })
+          .end(JSON.stringify({ error: 'invalid_body' }));
+        return;
+      }
       if (error instanceof BodyTooLarge) {
         response
           .writeHead(413, { 'content-type': 'application/json' })

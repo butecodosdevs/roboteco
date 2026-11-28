@@ -88,17 +88,16 @@ services:
     environment:
       <<: *app-env
       HEALTH_PORT: "3000"
-      # Only reachable through the host, never from the network: a session cookie must not travel
-      # over plain HTTP. Put nginx/Caddy in front for TLS; the published port below is loopback.
+      # The container listens on every interface; the port is published on loopback only, for a TLS
+      # proxy on the host.
       PANEL_HOST: "0.0.0.0"
       # Lets the Settings tab restart the container after saving a writable setting.
       ROBOTECO_RESTART: docker
     ports:
       - "127.0.0.1:${HEALTH_PUBLISH_PORT:-3000}:3000"
     volumes:
-      # Uploads and settings live outside the image, so a redeploy keeps them.
+      # Settings and command toggles written by the panel survive a redeploy.
       - ./panel:/app/panel
-      - ./plugins:/app/plugins
     depends_on:
       migrate:
         condition: service_completed_successfully

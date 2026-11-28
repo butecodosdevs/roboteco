@@ -15,15 +15,21 @@ process.env.DISCORD_CLIENT_ID ??= 'x';
 process.env.PANEL_TOKEN ??= 'panel-check-token-123456';
 process.env.PANEL_SECRET ??= 'panel-check-secret-0123456789abcdef';
 process.env.PANEL_URL = 'http://127.0.0.1:4399';
-process.env.PANEL_ALLOWED_EMAILS ??= 'eu@exemplo.com';
+process.env.PANEL_ALLOWED_EMAILS ??= 'owner@example.com';
 process.env.DISCORD_CLIENT_SECRET ??= 'check-client-secret';
 // Never touch the real panel/settings.json: this check edits the allowlist on purpose.
 process.env.ROBOTECO_SETTINGS_PATH = `${tmpdir()}/roboteco-panel-check-${process.pid}.json`;
+process.env.ROBOTECO_TOGGLES_PATH = `${tmpdir()}/roboteco-panel-toggles-${process.pid}.json`;
 
 const { inject, panelGateway } = await import('@/core');
 const { startHttpServer } = await import('@/core/http');
 const { PanelModule } = await import('@/modules/panel/panel.module');
 const { PanelTogglesService } = await import('@/modules/panel/panel-toggles.service');
+const { PluginPanelRouterService } = await import('@/modules/plugins/plugin-panel-router.service');
+const { CommandHandler } = await import('@/core/command');
+const { PingCommand } = await import('@/modules/ping/commands/ping/ping.command');
+const { MessageFlags } = await import('discord.js');
+const { readFileSync } = await import('node:fs');
 const { liveSetting, writeSettings } = await import('@/core/settings');
 const { authSchema, closeDb, db } = await import('@/db');
 const { eq } = await import('drizzle-orm');
@@ -55,14 +61,16 @@ before(async () => {
   // The real module: its constructor registers the gateway, the session gate and the routes. No
   // module graph is needed here — the panel is the only feature this file exercises.
   new PanelModule();
+  inject(PluginPanelRouterService).register();
   // The catalog is what `bootstrap` hands over; only the grouping endpoint reads it.
   panelGateway()?.describe({
     catalog: [
       { name: 'ban', description: 'Bans a member' },
       { name: 'rank', description: 'Shows the rank' },
+      { name: 'ping', description: 'Pong' },
     ],
-    builtIn: ['ban', 'rank'],
-    owners: { ban: 'ModerationModule', rank: 'LevelsModule' },
+    builtIn: ['ban', 'rank', 'ping'],
+    owners: { ban: 'ModerationModule', rank: 'LevelsModule', ping: 'PingModule' },
   });
   server = startHttpServer(client, 4399);
 });
@@ -71,6 +79,7 @@ after(async () => {
   server.close();
   await client.destroy();
   rmSync(process.env.ROBOTECO_SETTINGS_PATH ?? '', { force: true });
+  rmSync(process.env.ROBOTECO_TOGGLES_PATH ?? '', { force: true });
   await closeDb();
 });
 
@@ -163,33 +172,57 @@ test('a missing guild is a 400, not a guess', async () => {
   }
 });
 
-test('a disabled command never reaches the handler', async () => {
-  // `PUT /commands` with an unknown name is a 400, so a typo cannot silently disable nothing.
+test('a command turned off in the panel answers that it is off and never runs', async () => {
+  const toggle = (commands: string[], enabled: boolean) =>
+    fetch(`${base}/api/panel/commands?guild=${guildA}`, {
+      method: 'PUT',
+      headers: { ...auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ commands, enabled }),
+    });
   assert.equal(
-    (
-      await fetch(`${base}/api/panel/commands?guild=${guildA}`, {
-        method: 'PUT',
-        headers: { ...auth, 'content-type': 'application/json' },
-        body: '{"commands":["nao-existe"],"enabled":false}',
-      })
-    ).status,
+    (await toggle(['no-such-command'], false)).status,
     400,
+    'an unknown name is refused',
   );
   const toggles = inject(PanelTogglesService);
   assert.deepEqual(toggles.disabled(), [], 'the refusal wrote nothing');
-  assert.equal(toggles.isDisabled('nao-existe'), false);
+
+  const ping = () => {
+    const replies: { content?: string; flags?: number }[] = [];
+    const interaction = {
+      inCachedGuild: () => true,
+      user: { id: '200000000000000500' },
+      locale: 'en-US',
+      client: { ws: { ping: 1 } },
+      options: { getSubcommandGroup: () => null, getSubcommand: () => null },
+      reply: async (payload: { content?: string; flags?: number }) => replies.push(payload),
+      editReply: async (payload: { content?: string }) => replies.push(payload),
+    };
+    return { interaction: interaction as never, replies };
+  };
+
+  assert.equal((await toggle(['ping'], false)).status, 200);
+  const off = ping();
+  await new CommandHandler(PingCommand).handle(off.interaction);
+  assert.equal(off.replies.length, 1, 'only the refusal: /ping would also edit in the latency');
+  assert.equal(off.replies[0]?.flags, MessageFlags.Ephemeral);
+
+  assert.equal((await toggle(['ping'], true)).status, 200);
+  const on = ping();
+  await new CommandHandler(PingCommand).handle(on.interaction);
+  assert.equal(on.replies.length, 2, 'turned back on, /ping runs');
 });
 
 test('saving the allowlist takes effect on the next request', async () => {
-  writeSettings({ PANEL_ALLOWED_EMAILS: 'eu@exemplo.com' });
-  const inside = await session('inside', 'EU@EXEMPLO.COM');
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const inside = await session('inside', 'OWNER@EXAMPLE.COM');
   assert.equal(
     (await fetch(`${base}/api/panel/guilds`, { headers: { cookie: inside } })).status,
     200,
     'a session matches the allowlist regardless of case',
   );
 
-  const outside = await session('outside', 'intruso@exemplo.com');
+  const outside = await session('outside', 'stranger@example.com');
   assert.equal(
     (await fetch(`${base}/api/panel/guilds`, { headers: { cookie: outside } })).status,
     401,
@@ -199,17 +232,17 @@ test('saving the allowlist takes effect on the next request', async () => {
   const list = (await (
     await fetch(`${base}/api/panel/auth/access`, { headers: { cookie: inside } })
   ).json()) as { emails: string[] };
-  assert.deepEqual(list.emails, ['eu@exemplo.com']);
+  assert.deepEqual(list.emails, ['owner@example.com']);
 
   const put = await fetch(`${base}/api/panel/auth/access`, {
     method: 'PUT',
     headers: { cookie: inside, 'content-type': 'application/json' },
-    body: '{"emails":["EU@Exemplo.com","Novo@Exemplo.com","eu@exemplo.com"]}',
+    body: '{"emails":["OWNER@Example.com","New@Example.com","owner@example.com"]}',
   });
   assert.equal(put.status, 200);
   assert.deepEqual(((await put.json()) as { emails: string[] }).emails, [
-    'eu@exemplo.com',
-    'novo@exemplo.com',
+    'owner@example.com',
+    'new@example.com',
   ]);
 
   assert.equal(
@@ -228,15 +261,15 @@ test('saving the allowlist takes effect on the next request', async () => {
       await fetch(`${base}/api/panel/auth/access`, {
         method: 'PUT',
         headers: { cookie: inside, 'content-type': 'application/json' },
-        body: '{"emails":["nao-e-email"]}',
+        body: '{"emails":["not-an-email"]}',
       })
     ).status,
     400,
     'a malformed e-mail is refused',
   );
 
-  assert.equal(liveSetting('PANEL_ALLOWED_EMAILS'), 'eu@exemplo.com,novo@exemplo.com');
-  writeSettings({ PANEL_ALLOWED_EMAILS: 'eu@exemplo.com' });
+  assert.equal(liveSetting('PANEL_ALLOWED_EMAILS'), 'owner@example.com,new@example.com');
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
   assert.equal(
     (await fetch(`${base}/api/panel/guilds`, { headers: { cookie: inside } })).status,
     200,
@@ -259,8 +292,8 @@ test('an unverified e-mail is refused even when the address is allowlisted', asy
   // Discord stores the `verified` flag on the user, and the account still gets created. Without
   // the check, typing an allowlisted address into an unverified account was enough to get a
   // session for a mailbox the person does not own — the allowlist would be self-asserted.
-  writeSettings({ PANEL_ALLOWED_EMAILS: 'eu@exemplo.com' });
-  const unverified = await session('unverified', 'eu@exemplo.com', false);
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const unverified = await session('unverified', 'owner@example.com', false);
   assert.equal(
     (await fetch(`${base}/api/panel/guilds`, { headers: { cookie: unverified } })).status,
     401,
@@ -269,7 +302,7 @@ test('an unverified e-mail is refused even when the address is allowlisted', asy
     .delete(authSchema.authSessions)
     .where(eq(authSchema.authSessions.userId, 'u_unverified'));
   await db.delete(authSchema.authUsers).where(eq(authSchema.authUsers.id, 'u_unverified'));
-  writeSettings({ PANEL_ALLOWED_EMAILS: 'eu@exemplo.com' });
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
 });
 
 test('the panel cannot replace the bot token or the Sentry DSN', async () => {
@@ -313,8 +346,7 @@ test('the panel cannot replace the bot token or the Sentry DSN', async () => {
 });
 
 test('the panel cannot grant plugin permissions or hosts', async () => {
-  // A granted permission is the security boundary for a plugin, so it lives in the reviewed
-  // registry. A typo saved from the browser used to leave the plugin unloaded.
+  const registry = readFileSync('plugins/registry.json', 'utf8');
   for (const body of [
     '{"permissions":["kv","moderation.act","http"]}',
     '{"allowedHosts":["other.example"]}',
@@ -325,8 +357,24 @@ test('the panel cannot grant plugin permissions or hosts', async () => {
       headers: { ...auth, 'content-type': 'application/json' },
       body,
     });
-    assert.ok(res.status === 400 || res.status === 404, `refused: ${body}`);
+    assert.equal(res.status, 400, body);
+    assert.deepEqual(await res.json(), { error: 'invalid_body' }, body);
   }
+  assert.equal(
+    readFileSync('plugins/registry.json', 'utf8'),
+    registry,
+    'the registry is untouched',
+  );
+});
+
+test('a body that is not JSON is a 400, not a server error', async () => {
+  const res = await fetch(`${base}/api/panel/settings`, {
+    method: 'PUT',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: 'not json',
+  });
+  assert.equal(res.status, 400);
+  assert.deepEqual(await res.json(), { error: 'invalid_body' });
 });
 
 test('the password route is gone and Discord is the only provider', async () => {

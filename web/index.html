@@ -109,6 +109,7 @@ const DICT = {
     "err.notLoaded": "Esse plugin não está carregado.", "err.notOwned": "Esses comandos são de outro plugin",
     "err.missingPlugin": "Informe o plugin no endereço.", "err.removeInRepo": "Remover plugin é edição no registry.json.",
     "err.readOnlySetting": "Essa configuração é somente leitura aqui.",
+    "err.invalidBody": "O pedido veio em um formato que o bot não aceita.",
     "err.internal": "O bot falhou ao responder; veja o log.",
 
     "ps.inactive": "inativo", "ps.nowasm": "sem WASM", "ps.failed": "falhou ao carregar",
@@ -168,7 +169,7 @@ const DICT = {
     "ab.s2.t": "O login é do Discord, com allowlist",
     "ab.s2.d": "Better Auth guarda usuário e sessão nas tabelas auth_* do Postgres. Só os e-mails de PANEL_ALLOWED_EMAILS entram; o cookie dura 24 horas.",
     "ab.s3.t": "Os comandos vão para o Discord",
-    "ab.s3.d": "Publicar manda um PUT que substitui a lista do servidor. Embutidos e plugins carregados entram, menos os desligados.",
+    "ab.s3.d": "Publicar manda um PUT que substitui a lista do servidor. Entram os embutidos e os plugins carregados. Um comando desligado continua listado e responde que está desligado.",
     "ab.s4.t": "Os dados caem no Postgres",
     "ab.s4.d": "Moderação, níveis, tickets, sorteios, feeds, lembretes: cada módulo tem sua tabela e o Drizzle versiona o schema.",
     "ab.s5.t": "O painel lê esse mesmo banco",
@@ -263,6 +264,7 @@ const DICT = {
     "err.notLoaded": "That plugin is not loaded.", "err.notOwned": "Those commands belong to another plugin",
     "err.missingPlugin": "Name the plugin in the address.", "err.removeInRepo": "Removing a plugin is a registry.json edit.",
     "err.readOnlySetting": "That setting is read-only here.",
+    "err.invalidBody": "The bot did not accept the request's format.",
     "err.internal": "The bot failed to answer; check the log.",
 
     "ps.inactive": "inactive", "ps.nowasm": "no WASM", "ps.failed": "failed to load",
@@ -322,7 +324,7 @@ const DICT = {
     "ab.s2.t": "Sign-in is Discord, behind an allowlist",
     "ab.s2.d": "Better Auth stores user and session in the auth_* tables. Only PANEL_ALLOWED_EMAILS get in; the cookie lasts 24 hours.",
     "ab.s3.t": "Commands go to Discord",
-    "ab.s3.d": "Publishing sends a PUT that replaces the server list. Built-ins and loaded plugins go in, minus the disabled ones.",
+    "ab.s3.d": "Publishing sends a PUT that replaces the server list. Built-ins and loaded plugins go in. A turned-off command stays listed and answers that it is off.",
     "ab.s4.t": "Data lands in Postgres",
     "ab.s4.d": "Moderation, levels, tickets, giveaways, feeds, reminders: each module owns its table and Drizzle versions the schema.",
     "ab.s5.t": "The panel reads that same database",
@@ -417,6 +419,7 @@ const DICT = {
     "err.notLoaded": "该插件未加载。", "err.notOwned": "这些命令属于另一个插件",
     "err.missingPlugin": "请在地址中指明插件。", "err.removeInRepo": "移除插件需修改 registry.json。",
     "err.readOnlySetting": "该配置在此为只读。",
+    "err.invalidBody": "机器人不接受该请求的格式。",
     "err.internal": "机器人处理失败，请查看日志。",
 
     "ps.inactive": "未启用", "ps.nowasm": "缺少 WASM", "ps.failed": "加载失败",
@@ -476,7 +479,7 @@ const DICT = {
     "ab.s2.t": "登录使用 Discord，并带白名单",
     "ab.s2.d": "Better Auth 将用户和会话存入 auth_* 表。只有 PANEL_ALLOWED_EMAILS 中的邮箱可进入；Cookie 有效 24 小时。",
     "ab.s3.t": "命令发布到 Discord",
-    "ab.s3.d": "发布会发送 PUT 替换服务器的命令列表。内置命令和已加载插件进入，已停用除外。",
+    "ab.s3.d": "发布会发送 PUT 替换服务器的命令列表。内置命令和已加载插件都会发布。已关闭的命令仍会列出，并回复它已关闭。",
     "ab.s4.t": "数据写入 Postgres",
     "ab.s4.d": "管理、等级、工单、抽奖、订阅源、提醒：每个模块有自己的表，Drizzle 管理 schema 版本。",
     "ab.s5.t": "面板读取同一个数据库",
@@ -552,7 +555,7 @@ const ERR = {
   unknown_command: "err.unknownCommand", not_in_registry: "err.notInRegistry",
   not_loaded: "err.notLoaded", not_owned_by: "err.notOwned", missing_plugin: "err.missingPlugin",
   plugin_removal_is_a_repository_edit: "err.removeInRepo",
-  internal: "err.internal", read_only_setting: "err.readOnlySetting",
+  internal: "err.internal", read_only_setting: "err.readOnlySetting", invalid_body: "err.invalidBody",
 };
 const describeError = (raw) => {
   const text = String(raw ?? "");

@@ -13,7 +13,8 @@ import { Injectable } from '@/core';
 export class PanelTogglesService {
   private cache: Set<string> | null = null;
 
-  constructor(private readonly path: string = 'panel/commands.json') {}
+  // Overridable so tests write to a throwaway file instead of the real toggles.
+  private readonly path = process.env.ROBOTECO_TOGGLES_PATH ?? 'panel/commands.json';
 
   disabled(): string[] {
     return [...this.load()].sort();

@@ -29,7 +29,7 @@ The `id` is the plugin name: lowercase letters, digits and hyphen, up to 32 char
 2. Loads the `.wasm` of every entry with `enabled: true`.
 3. Checks the permissions the WASM imports against the `permissions` list; whatever is missing is
    shown on the panel card.
-4. Publishes the commands to Discord (`pnpm deploy-plugins`, or the **Publish to Discord** button in
+4. Publishes the commands to Discord (`pnpm deploy-commands`, or the **Publish to Discord** button in
    the panel).
 
 If the WASM cannot be read, or its commands collide with a built-in or another plugin's, the plugin
@@ -57,4 +57,4 @@ panel. The permissions already granted in the registry stay as they are.
 ## See also
 
 - [plugins](plugins.md) — the WASM contract, commands and permissions.
-- [getting started](../getting-started.md) — scripts, including `pnpm deploy-plugins`.
+- [getting started](../getting-started.md) — scripts, including `pnpm deploy-commands`.

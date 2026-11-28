@@ -320,9 +320,10 @@ export class PanelService {
         });
         json(response, reply.status ?? 200, reply.body, reply.headers);
       } catch (error) {
-        // Zod and capability failures carry a stable message the panel can show verbatim.
-        const message = error instanceof Error ? error.message : String(error);
-        json(response, 400, { error: message });
+        // Routes refuse with a code (`not_loaded: hello`); anything else is a bug and goes to the
+        // HTTP server's 500 handler instead of leaking its message.
+        if (!(error instanceof Error) || !/^[a-z_]+(: |$)/.test(error.message)) throw error;
+        json(response, 400, { error: error.message });
       }
       return true;
     }

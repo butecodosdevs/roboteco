@@ -1,9 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type {
-  Client,
-  RESTPostAPIChatInputApplicationCommandsJSONBody,
-  RESTPostAPIContextMenuApplicationCommandsJSONBody,
+import {
+  type Client,
+  type InteractionReplyOptions,
+  MessageFlags,
+  type RESTPostAPIChatInputApplicationCommandsJSONBody,
+  type RESTPostAPIContextMenuApplicationCommandsJSONBody,
 } from 'discord.js';
+import { t } from '@/i18n';
 
 /** A slash command or a context menu, as Discord needs it to be registered. */
 export type RegisteredCommand =
@@ -17,9 +20,6 @@ export type RegisteredCommand =
  * built-in commands exist. So core owns the shape of the seam, the panel module registers an
  * implementation of it, and everything core needs — the request handler, the session check, the
  * disabled-command gate, the usage counter — goes through here instead of through an import.
- *
- * The implementation owns all of the state (routes, sessions, toggles, catalog). Nothing in this
- * file is stateful beyond the pointer.
  */
 export interface PanelGateway {
   /** Answers `/api/panel/*`. Writes the response; returns false when the panel is off. */
@@ -44,11 +44,25 @@ export interface PanelGateway {
   }): void;
 }
 
+// A framework registry like the injector's: core can't import the panel, so the panel registers
+// itself here when its module loads.
 let gateway: PanelGateway | undefined;
 
 export function registerPanelGateway(next: PanelGateway): void {
   gateway = next;
 }
 
-/** Read-only access for the parts of core that must honour the panel's toggles. */
+/** Undefined when the panel module isn't loaded. */
 export const panelGateway = (): PanelGateway | undefined => gateway;
+
+/** The reply for a command the panel turned off, or null when it is on. */
+export function refuseDisabled(
+  name: string,
+  interaction: { locale: string; reply(options: InteractionReplyOptions): Promise<unknown> },
+): Promise<unknown> | null {
+  if (!panelGateway()?.isDisabled(name)) return null;
+  return interaction.reply({
+    content: t(interaction.locale, 'errors.commandDisabled'),
+    flags: MessageFlags.Ephemeral,
+  });
+}

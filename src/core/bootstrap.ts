@@ -1,11 +1,4 @@
-import {
-  Client,
-  Events,
-  type GatewayIntentBits,
-  type Interaction,
-  MessageFlags,
-  type RepliableInteraction,
-} from 'discord.js';
+import { Client, Events, type GatewayIntentBits, type Interaction, MessageFlags } from 'discord.js';
 import { closeCache } from '@/cache';
 import { closeDb } from '@/db';
 import { t } from '@/i18n';
@@ -37,26 +30,9 @@ function selectIntents(app: ResolvedApp, allowPrivileged: boolean): GatewayInten
   return app.intents.filter((i) => !privilegedIntents.includes(i));
 }
 
-/**
- * The member asked for a command the panel turned off. Saying so beats leaving the interaction
- * unacknowledged, which shows up as "The application did not respond" to whoever ran it.
- */
-function disabledReply(interaction: RepliableInteraction): Promise<unknown> {
-  return interaction.reply({
-    content: t(interaction.locale, 'errors.commandDisabled'),
-    flags: MessageFlags.Ephemeral,
-  });
-}
-
 async function route(app: ResolvedApp, interaction: Interaction): Promise<unknown> {
   const panel = panelGateway();
   if (interaction.isChatInputCommand()) {
-    /**
-     * A disabled command answers instead of vanishing: returning `undefined` here left the
-     * interaction unacknowledged, and Discord tells the member "The application did not respond"
-     * three seconds later. The toggle is per bot, not per server, so the text says so.
-     */
-    if (panel?.isDisabled(interaction.commandName)) return disabledReply(interaction);
     const handler = app.commands.get(interaction.commandName);
     if (handler && interaction.inGuild()) {
       panel?.recordUsage(interaction.guildId, handler.name, interaction.user.id, 'builtin');
@@ -64,11 +40,9 @@ async function route(app: ResolvedApp, interaction: Interaction): Promise<unknow
     return handler?.handle(interaction);
   }
   if (interaction.isAutocomplete()) {
-    if (panel?.isDisabled(interaction.commandName)) return interaction.respond([]);
     return app.commands.get(interaction.commandName)?.autocomplete(interaction);
   }
   if (interaction.isContextMenuCommand()) {
-    if (panel?.isDisabled(interaction.commandName)) return disabledReply(interaction);
     const key = contextMenuKey(interaction.commandType, interaction.commandName);
     const handler = app.contextMenus.get(key);
     if (handler && interaction.inGuild()) {
