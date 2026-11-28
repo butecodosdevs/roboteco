@@ -6,6 +6,7 @@ import { ZodError } from 'zod';
 import { isCacheReady } from '@/cache';
 import { config } from '@/config';
 import { reportError } from '@/logger';
+import { registry } from './metrics';
 import { panelGateway } from './panel-gateway';
 
 const types: Record<string, string> = {
@@ -74,6 +75,11 @@ export function startHttpServer(client: Client, port: number): Server {
             cache: isCacheReady() ? 'ok' : 'unavailable',
           }),
         );
+        return;
+      }
+      if (url.pathname === '/metrics') {
+        const body = await registry.metrics();
+        response.writeHead(200, { 'content-type': registry.contentType }).end(body);
         return;
       }
       const panel = panelGateway();

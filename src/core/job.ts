@@ -1,7 +1,9 @@
 import type { Client } from 'discord.js';
-import { eq, inArray, lte, sql } from 'drizzle-orm';
+import { count, eq, inArray, lte, sql } from 'drizzle-orm';
+import { Gauge } from 'prom-client';
 import { db, schema } from '@/db';
 import { logger, reportError } from '@/logger';
+import { jobDuration, jobsTotal, registry } from './metrics';
 import type { Type } from './types';
 
 type JobTarget<P> = Type<{ execute: (payload: P, client: Client<true>) => Promise<unknown> }>;
@@ -11,6 +13,21 @@ const jobMeta = new WeakMap<Type, string>();
 const jobs = schema.scheduledJobs;
 const maxAttempts = 5;
 const batchSize = 20;
+
+// A job still due a minute after its time means the runner is stuck or falling behind.
+new Gauge({
+  name: 'roboteco_jobs_overdue',
+  help: 'Scheduled jobs more than a minute past their run time',
+  registers: [registry],
+  async collect() {
+    const [row] = await db
+      .select({ n: count() })
+      .from(jobs)
+      .where(lte(jobs.runAt, sql`now() - interval '1 minute'`))
+      .catch(() => [undefined]);
+    if (row) this.set(row.n);
+  },
+});
 
 export function Job(name: string) {
   return (target: JobTarget<never>, _context: ClassDecoratorContext) => {
@@ -95,12 +112,18 @@ export class JobRunner {
         logger.warn({ job: job.name, id: job.id }, 'No handler registered for job');
         continue;
       }
+      const stop = jobDuration.startTimer({ job: job.name });
       try {
         await handler.execute(job.payload, client);
+        stop();
+        jobsTotal.inc({ job: job.name, outcome: 'ok' });
         await db.delete(jobs).where(eq(jobs.id, job.id));
       } catch (error) {
+        stop();
         reportError(error, { job: job.name, id: job.id, attempt: job.attempts }, 'Job failed');
-        if (job.attempts >= maxAttempts) {
+        const gaveUp = job.attempts >= maxAttempts;
+        jobsTotal.inc({ job: job.name, outcome: gaveUp ? 'failed' : 'retry' });
+        if (gaveUp) {
           await db.delete(jobs).where(eq(jobs.id, job.id));
         } else {
           const retryAt = new Date(Date.now() + 2 ** job.attempts * 60_000);

@@ -73,6 +73,25 @@ One file is written by the panel and belongs on a volume: `panel/settings.json`.
 
 Settings are applied to `process.env` before `config` is parsed, so a change needs a restart; `ROBOTECO_RESTART=docker` lets the panel restart the container itself, otherwise the button says so.
 
+### Metrics
+
+`GET /metrics` on the same port serves Prometheus metrics (`src/core/metrics.ts`). Scrape it every 15–30 seconds. Labels are command, event, job and plugin names, never server or user IDs, so the series count stays small. Like `/health`, it has no authentication. When the panel is on, this port sits behind the TLS proxy, so have the proxy refuse `/metrics` from outside (for example `location = /metrics { deny all; }` in nginx) and scrape it from the host or a private network.
+
+| Metric | Labels | What it tells you |
+| --- | --- | --- |
+| `roboteco_interactions_total`, `roboteco_interaction_duration_seconds` | `kind` (command, autocomplete, context_menu, component, modal), `name`, `outcome` (ok, error) | Usage, failures and latency of everything the core routes. Discord drops interactions not answered within 3 s |
+| `roboteco_events_total`, `roboteco_event_duration_seconds` | `event`, `handler`, `outcome` | Gateway events per module handler, and handlers that throw or run slow |
+| `roboteco_jobs_total`, `roboteco_job_duration_seconds` | `job`, `outcome` (ok, retry, failed) | Scheduled jobs; `failed` means it gave up after 5 attempts |
+| `roboteco_jobs_overdue` | — | Jobs more than a minute late: the runner is stuck or falling behind |
+| `roboteco_gateway_up`, `roboteco_gateway_ping_seconds`, `roboteco_gateway_reconnects_total` | `kind` on reconnects | Discord connection health |
+| `roboteco_guilds`, `roboteco_cache_up` | — | Servers the bot is in; whether Valkey is reachable |
+| `roboteco_plugin_calls_total`, `roboteco_plugin_call_duration_seconds` | `plugin`, `fn`, `outcome` (ok, timeout, crash) | Plugin health; timeouts and crashes recycle the plugin |
+| `roboteco_plugin_capability_calls_total` | `plugin`, `capability`, `outcome` (ok or the refusal code) | What plugins use, and refusals such as `forbidden` or `rate_limited` |
+| `roboteco_plugin_events_dropped_total` | `plugin` | Events dropped because the plugin's queue was full |
+| `roboteco_process_*`, `roboteco_nodejs_*` | — | CPU, memory, event loop lag and GC, from `prom-client` |
+
+Alerts worth having: `roboteco_gateway_up == 0` for 5 minutes, `roboteco_cache_up == 0`, `roboteco_jobs_overdue > 0` for 10 minutes, a rising rate of `outcome="error"` interactions, and p95 interaction latency above 2 s.
+
 ### Backups
 
 `backup` writes `backups/roboteco-<UTC timestamp>.dump` every `BACKUP_INTERVAL_HOURS` (default 24) and deletes dumps older than `BACKUP_RETENTION_DAYS` (default 14). A dump is first written as `.partial` and renamed when complete, so a crash never leaves a half-written file that looks valid. Copy `backups/` off the machine (rsync, restic, …), because a backup on the same disk doesn't survive that disk failing.

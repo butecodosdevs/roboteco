@@ -13,6 +13,10 @@ import {
   invokeCapability,
   type PluginCaller,
   type PluginScope,
+  pluginCallDuration,
+  pluginCallsTotal,
+  pluginCapabilityCallsTotal,
+  pluginEventsDropped,
 } from '@/core';
 import { capMemory, wasmExports, wasmImports } from '@/lib/wasm';
 import { logger } from '@/logger';
@@ -283,7 +287,10 @@ export class PluginEngineService {
   /** Delivers an event. Returns false when the plugin's backlog is full and the event was dropped. */
   async event(plugin: LoadedPlugin, input: EventInput): Promise<boolean> {
     const queued = this.queuedEvents.get(plugin.id) ?? 0;
-    if (queued >= limits.queuedEvents) return false;
+    if (queued >= limits.queuedEvents) {
+      pluginEventsDropped.inc({ plugin: plugin.id });
+      return false;
+    }
     this.queuedEvents.set(plugin.id, queued + 1);
     try {
       const scope = this.scope(plugin, input.guildId, input.channelId, null);
@@ -326,28 +333,41 @@ export class PluginEngineService {
     input: object,
     scope: PluginScope,
   ): Promise<unknown> {
+    const labels = { plugin: plugin.id, fn };
+    const stop = pluginCallDuration.startTimer(labels);
     try {
       const call = plugin.instance.call(fn, JSON.stringify(input), scope);
       const deadline = sleep(limits.timeoutMs + 1000).then(() => {
         throw new Error('timeout: no answer from the plugin worker');
       });
-      return (await Promise.race([call, deadline]))?.json();
+      const result = (await Promise.race([call, deadline]))?.json();
+      pluginCallsTotal.inc({ ...labels, outcome: 'ok' });
+      return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : JSON.stringify(error);
       const reason = /timeout/i.test(message) ? 'timeout' : 'crash';
+      pluginCallsTotal.inc({ ...labels, outcome: reason });
       await this.recycle(plugin).catch((cause) =>
         logger.error({ plugin: plugin.id, err: cause }, 'Plugin could not be restarted'),
       );
       logger.warn({ plugin: plugin.id, fn, reason, error: message }, 'Plugin call failed');
       throw new PluginCallError(reason, message);
+    } finally {
+      stop();
     }
   }
 
   private callFunction(pluginId: string, access: PluginAccess) {
     return async (ctx: CallContext, offset: bigint) => {
+      // Names a plugin makes up are free text, so they're counted as "unknown" to keep labels bounded.
+      let capabilityLabel = 'unknown';
+      const count = (outcome: string) =>
+        pluginCapabilityCallsTotal.inc({ plugin: pluginId, capability: capabilityLabel, outcome });
       const answer = (body: object) => ctx.store(JSON.stringify(body));
-      const refuse = (code: string, message: string) =>
-        answer({ ok: false, error: { code, message } });
+      const refuse = (code: string, message: string) => {
+        count(code);
+        return answer({ ok: false, error: { code, message } });
+      };
       const scope = ctx.hostContext<PluginScope>();
       if (!scope || scope.pluginId !== pluginId)
         return refuse('no_scope', 'call() only works while handling a command');
@@ -357,6 +377,7 @@ export class PluginEngineService {
       const { name, input } = request.data;
       const cap = capability(name);
       if (!cap) return refuse('unknown', `there is no capability "${name}"`);
+      capabilityLabel = name;
       if (cap.permission && !access.uses.has(name)) {
         return refuse('not_declared', `add "${name}" to the manifest's "uses"`);
       }
@@ -366,10 +387,9 @@ export class PluginEngineService {
       if (!(await this.withinRate(scope)))
         return refuse('rate_limited', 'too many calls, slow down');
       try {
-        return answer({
-          ok: true,
-          value: await invokeCapability(cap, scope, input, (t) => inject(t)),
-        });
+        const value = await invokeCapability(cap, scope, input, (t) => inject(t));
+        count('ok');
+        return answer({ ok: true, value });
       } catch (error) {
         if (error instanceof CapabilityInputError)
           return refuse('invalid_input', `${name}: ${error.message}`);

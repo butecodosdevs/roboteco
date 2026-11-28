@@ -41,6 +41,12 @@ export { Injectable, inject, provide } from './injector';
 export { cancelJob, ensureScheduled, Job, schedule } from './job';
 export { eraseUserData, isBuiltInCommand, purgeGuildData } from './lifecycle';
 export {
+  pluginCallDuration,
+  pluginCallsTotal,
+  pluginCapabilityCallsTotal,
+  pluginEventsDropped,
+} from './metrics';
+export {
   Module,
   type OnCommandDeploy,
   type OnGuildRemove,

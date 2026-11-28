@@ -22,6 +22,8 @@ export const Once = <K extends keyof ClientEvents>(name: K) => listen(name, true
 export class EventHandler {
   readonly name: keyof ClientEvents;
   readonly once: boolean;
+  /** The handler class, so metrics can tell apart modules listening to the same event. */
+  readonly handler: string;
   private readonly instance: { execute: (...args: unknown[]) => unknown };
 
   constructor(target: Type) {
@@ -29,6 +31,7 @@ export class EventHandler {
     if (!meta) throw new Error(`${target.name} is not decorated with @On() or @Once()`);
     this.name = meta.name;
     this.once = meta.once;
+    this.handler = target.name;
     this.instance = new target() as typeof this.instance;
   }
 
