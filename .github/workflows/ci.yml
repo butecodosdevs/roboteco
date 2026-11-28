@@ -1,19 +1,7 @@
 name: ci
 
-# The bot's tests, on every PR and on push to `main`.
-#
-# ## Why `ubuntu-latest` and not a self-hosted runner
-#
-# This repository is public: a fork PR runs a stranger's code. On a self-hosted
-# runner that means third-party code with the cluster's credentials mounted and
-# the daemon next door — not a theoretical risk. A GitHub-hosted runner has no
-# credential at all, and on a public repo it is free.
-#
-# ## Why `pull_request` AND `push: main`
-#
-# The PR run is what catches the defect before the merge. The `main` run is what
-# keeps the default branch green after a direct merge or a commit pushed without
-# a PR — without it, `main` breakage would only surface on the next PR.
+# GitHub-hosted runners only: the repository is public, so a fork PR runs a
+# stranger's code, and a hosted runner holds no credentials.
 
 on:
   pull_request:
@@ -45,10 +33,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      # The plugin tests count calls through the cache, so a missing Valkey makes
-      # them crash with ECONNREFUSED instead of failing on the assertion. Same
-      # image and flags as compose.prod.yaml, minus persistence: a rate limit
-      # counter does not need a disk.
       valkey:
         image: valkey/valkey:9.2.1-alpine
         ports:
@@ -59,9 +43,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # `src/config.ts` validates the WHOLE environment at import: even the
-      # migrator needs these keys so it does not die on "DISCORD_TOKEN is
-      # required" before touching the database.
+      # `src/config.ts` validates the whole environment at import, so even the
+      # migrator needs the Discord and S3 keys set.
       DISCORD_TOKEN: x
       DISCORD_CLIENT_ID: x
       DATABASE_URL: postgres://roboteco:roboteco@localhost:5432/roboteco
@@ -72,13 +55,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Toolchain from `mise.toml` and `rust-toolchain.toml`: the same Node,
-      # pnpm, Rust and Go a contributor gets locally, so "it builds" means the
-      # same thing in CI and on a laptop. First step because it provides pnpm.
+      # The Node, pnpm, Rust and Go versions pinned in mise.toml. It comes first
+      # because setup-node's pnpm cache needs pnpm installed.
       - uses: jdx/mise-action@v2
 
-      # `cache: pnpm` reads pnpm's store path, so pnpm must already exist —
-      # mise installed it above.
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
@@ -92,26 +72,14 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      # The image only ships what esbuild writes, so a file that typecheck
-      # accepts but the bundle cannot resolve would break on deploy and not here.
       - name: Build
         run: pnpm build
 
-      # Empty database, migration from scratch: the path a new deploy takes. The
-      # production `initContainer` runs exactly this script.
       - name: Migrate
         run: pnpm db:migrate:runtime
 
-      # Plugins are Rust/Go source (plugins/dist is gitignored), and the test
-      # suite loads built WASM — `tests/plugins/*` fails with "run pnpm
-      # plugins:build first". The image build compiles the same sources, so this
-      # step is also what catches a plugin that stops compiling, before it
-      # reaches a registry the bot reads.
-      #
-      # `rustup target add` is not redundant with rust-toolchain.toml: mise
-      # exports RUSTUP_TOOLCHAIN, which takes precedence over that file, so
-      # rustup never sees `targets = ["wasm32-unknown-unknown"]` and the build
-      # dies with "can't find crate for `std`".
+      # mise exports RUSTUP_TOOLCHAIN, which overrides rust-toolchain.toml, so
+      # the wasm32 target it lists has to be added by hand.
       - name: Tests
         run: |
           rustup target add wasm32-unknown-unknown
