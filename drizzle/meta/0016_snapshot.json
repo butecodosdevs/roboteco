@@ -1,5 +1,5 @@
 {
-  "id": "e07e5b06-de8e-4cc4-929a-63485f953877",
+  "id": "ec165b83-2c7e-4c8e-a64c-20cc2e9b9d58",
   "prevId": "08891b00-63c8-45d6-a29d-32eef55d4751",
   "version": "7",
   "dialect": "postgresql",
@@ -66,105 +66,6 @@
           ]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.command_usage": {
-      "name": "command_usage",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "guild_id": {
-          "name": "guild_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "command": {
-          "name": "command",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "used_at": {
-          "name": "used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "command_usage_guild_idx": {
-          "name": "command_usage_guild_idx",
-          "columns": [
-            {
-              "expression": "guild_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "used_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "command_usage_command_idx": {
-          "name": "command_usage_command_idx",
-          "columns": [
-            {
-              "expression": "guild_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "command",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "used_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -2205,361 +2106,460 @@
       "isRLSEnabled": false
     },
     "public.auth_account": {
-      "name": "auth_account",
-      "schema": "",
+      "checkConstraints": {},
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider_id": {
-          "name": "provider_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "access_token": {
           "name": "access_token",
-          "type": "text",
+          "notNull": false,
           "primaryKey": false,
-          "notNull": false
-        },
-        "refresh_token": {
-          "name": "refresh_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "id_token": {
-          "name": "id_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "type": "text"
         },
         "access_token_expires_at": {
           "name": "access_token_expires_at",
-          "type": "timestamp with time zone",
+          "notNull": false,
           "primaryKey": false,
-          "notNull": false
+          "type": "timestamp with time zone"
         },
-        "refresh_token_expires_at": {
-          "name": "refresh_token_expires_at",
-          "type": "timestamp with time zone",
+        "account_id": {
+          "name": "account_id",
+          "notNull": true,
           "primaryKey": false,
-          "notNull": false
+          "type": "text"
         },
-        "scope": {
-          "name": "scope",
-          "type": "text",
+        "created_at": {
+          "default": "now()",
+          "name": "created_at",
+          "notNull": true,
           "primaryKey": false,
-          "notNull": false
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "text"
+        },
+        "id_token": {
+          "name": "id_token",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "text"
         },
         "password": {
           "name": "password",
-          "type": "text",
+          "notNull": false,
           "primaryKey": false,
-          "notNull": false
+          "type": "text"
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
+        "provider_id": {
+          "name": "provider_id",
           "notNull": true,
-          "default": "now()"
+          "primaryKey": false,
+          "type": "text"
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "scope": {
+          "name": "scope",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "text"
         },
         "updated_at": {
+          "default": "now()",
           "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
           "notNull": true,
-          "default": "now()"
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "user_id": {
+          "name": "user_id",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {
+        "auth_account_user_id_auth_user_id_fk": {
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "name": "auth_account_user_id_auth_user_id_fk",
+          "onDelete": "cascade",
+          "onUpdate": "no action",
+          "tableFrom": "auth_account",
+          "tableTo": "auth_user"
         }
       },
       "indexes": {
         "auth_account_user_idx": {
-          "name": "auth_account_user_idx",
           "columns": [
             {
+              "asc": true,
               "expression": "user_id",
               "isExpression": false,
-              "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": false,
           "concurrently": false,
+          "isUnique": false,
           "method": "btree",
+          "name": "auth_account_user_idx",
           "with": {}
         }
       },
+      "isRLSEnabled": false,
+      "name": "auth_account",
+      "policies": {},
+      "schema": "",
+      "uniqueConstraints": {}
+    },
+    "public.auth_session": {
+      "checkConstraints": {},
+      "columns": {
+        "created_at": {
+          "default": "now()",
+          "name": "created_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "text"
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "token": {
+          "name": "token",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "updated_at": {
+          "default": "now()",
+          "name": "updated_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "notNull": false,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "user_id": {
+          "name": "user_id",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        }
+      },
+      "compositePrimaryKeys": {},
       "foreignKeys": {
-        "auth_account_user_id_auth_user_id_fk": {
-          "name": "auth_account_user_id_auth_user_id_fk",
-          "tableFrom": "auth_account",
-          "tableTo": "auth_user",
+        "auth_session_user_id_auth_user_id_fk": {
           "columnsFrom": [
             "user_id"
           ],
           "columnsTo": [
             "id"
           ],
+          "name": "auth_session_user_id_auth_user_id_fk",
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.auth_session": {
-      "name": "auth_session",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token": {
-          "name": "token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ip_address": {
-          "name": "ip_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "user_agent": {
-          "name": "user_agent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "onUpdate": "no action",
+          "tableFrom": "auth_session",
+          "tableTo": "auth_user"
         }
       },
       "indexes": {
         "auth_session_user_idx": {
-          "name": "auth_session_user_idx",
           "columns": [
             {
+              "asc": true,
               "expression": "user_id",
               "isExpression": false,
-              "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": false,
           "concurrently": false,
+          "isUnique": false,
           "method": "btree",
+          "name": "auth_session_user_idx",
           "with": {}
         }
       },
-      "foreignKeys": {
-        "auth_session_user_id_auth_user_id_fk": {
-          "name": "auth_session_user_id_auth_user_id_fk",
-          "tableFrom": "auth_session",
-          "tableTo": "auth_user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
+      "isRLSEnabled": false,
+      "name": "auth_session",
+      "policies": {},
+      "schema": "",
       "uniqueConstraints": {
         "auth_session_token_unique": {
-          "name": "auth_session_token_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "token"
-          ]
+          ],
+          "name": "auth_session_token_unique",
+          "nullsNotDistinct": false
         }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
+      }
     },
     "public.auth_user": {
-      "name": "auth_user",
-      "schema": "",
+      "checkConstraints": {},
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
+        "created_at": {
+          "default": "now()",
+          "name": "created_at",
+          "notNull": true,
           "primaryKey": false,
-          "notNull": true
+          "type": "timestamp with time zone"
         },
         "email": {
           "name": "email",
-          "type": "text",
+          "notNull": true,
           "primaryKey": false,
-          "notNull": true
+          "type": "text"
         },
         "email_verified": {
+          "default": false,
           "name": "email_verified",
-          "type": "boolean",
-          "primaryKey": false,
           "notNull": true,
-          "default": false
+          "primaryKey": false,
+          "type": "boolean"
+        },
+        "id": {
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "text"
         },
         "image": {
           "name": "image",
-          "type": "text",
+          "notNull": false,
           "primaryKey": false,
-          "notNull": false
+          "type": "text"
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
+        "name": {
+          "name": "name",
           "notNull": true,
-          "default": "now()"
+          "primaryKey": false,
+          "type": "text"
         },
         "updated_at": {
+          "default": "now()",
           "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
           "notNull": true,
-          "default": "now()"
+          "primaryKey": false,
+          "type": "timestamp with time zone"
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "foreignKeys": {},
+      "indexes": {},
+      "isRLSEnabled": false,
+      "name": "auth_user",
+      "policies": {},
+      "schema": "",
       "uniqueConstraints": {
         "auth_user_email_unique": {
-          "name": "auth_user_email_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ]
+          ],
+          "name": "auth_user_email_unique",
+          "nullsNotDistinct": false
         }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
+      }
     },
     "public.auth_verification": {
-      "name": "auth_verification",
-      "schema": "",
+      "checkConstraints": {},
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "identifier": {
-          "name": "identifier",
-          "type": "text",
+        "created_at": {
+          "default": "now()",
+          "name": "created_at",
+          "notNull": true,
           "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
+          "type": "timestamp with time zone"
         },
         "expires_at": {
           "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
           "notNull": true,
-          "default": "now()"
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "id": {
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "text"
+        },
+        "identifier": {
+          "name": "identifier",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
         },
         "updated_at": {
+          "default": "now()",
           "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
           "notNull": true,
-          "default": "now()"
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "value": {
+          "name": "value",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
         }
       },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {},
       "indexes": {
         "auth_verification_identifier_idx": {
-          "name": "auth_verification_identifier_idx",
           "columns": [
             {
+              "asc": true,
               "expression": "identifier",
               "isExpression": false,
-              "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": false,
           "concurrently": false,
+          "isUnique": false,
           "method": "btree",
+          "name": "auth_verification_identifier_idx",
           "with": {}
         }
       },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "isRLSEnabled": false,
+      "name": "auth_verification",
       "policies": {},
+      "schema": "",
+      "uniqueConstraints": {}
+    },
+    "public.command_usage": {
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "columns": {
+        "command": {
+          "name": "command",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "guild_id": {
+          "name": "guild_id",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "id": {
+          "name": "id",
+          "notNull": true,
+          "primaryKey": true,
+          "type": "serial"
+        },
+        "source": {
+          "name": "source",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        },
+        "used_at": {
+          "default": "now()",
+          "name": "used_at",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "timestamp with time zone"
+        },
+        "user_id": {
+          "name": "user_id",
+          "notNull": true,
+          "primaryKey": false,
+          "type": "text"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "foreignKeys": {},
+      "indexes": {
+        "command_usage_command_idx": {
+          "columns": [
+            {
+              "asc": true,
+              "expression": "guild_id",
+              "isExpression": false,
+              "nulls": "last"
+            },
+            {
+              "asc": true,
+              "expression": "command",
+              "isExpression": false,
+              "nulls": "last"
+            },
+            {
+              "asc": true,
+              "expression": "used_at",
+              "isExpression": false,
+              "nulls": "last"
+            }
+          ],
+          "concurrently": false,
+          "isUnique": false,
+          "method": "btree",
+          "name": "command_usage_command_idx",
+          "with": {}
+        },
+        "command_usage_guild_idx": {
+          "columns": [
+            {
+              "asc": true,
+              "expression": "guild_id",
+              "isExpression": false,
+              "nulls": "last"
+            },
+            {
+              "asc": true,
+              "expression": "used_at",
+              "isExpression": false,
+              "nulls": "last"
+            }
+          ],
+          "concurrently": false,
+          "isUnique": false,
+          "method": "btree",
+          "name": "command_usage_guild_idx",
+          "with": {}
+        }
+      },
+      "isRLSEnabled": false,
+      "name": "command_usage",
+      "policies": {},
+      "schema": "",
+      "uniqueConstraints": {}
     }
   },
   "enums": {},
