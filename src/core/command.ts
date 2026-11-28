@@ -1,4 +1,5 @@
 import {
+  ApplicationIntegrationType,
   type AutocompleteInteraction,
   type ChatInputCommandInteraction,
   InteractionContextType,
@@ -172,6 +173,9 @@ export class CommandHandler {
     return {
       ...json,
       options: [...(json.options ?? []), ...subcommands, ...groups],
+      // Without this, an app that offers user-install lists its commands in DMs and in servers
+      // the bot isn't in, where every guild-only command can only refuse.
+      integration_types: [ApplicationIntegrationType.GuildInstall],
       ...(this.meta.guildOnly && { contexts: [InteractionContextType.Guild] }),
     };
   }

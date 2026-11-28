@@ -1,5 +1,6 @@
 import {
   ApplicationCommandType,
+  ApplicationIntegrationType,
   type ContextMenuCommandBuilder,
   type ContextMenuCommandInteraction,
   InteractionContextType,
@@ -67,7 +68,11 @@ export class ContextMenuHandler {
   }
 
   toJSON(): RESTPostAPIContextMenuApplicationCommandsJSONBody {
-    return { ...this.data.toJSON(), contexts: [InteractionContextType.Guild] };
+    return {
+      ...this.data.toJSON(),
+      integration_types: [ApplicationIntegrationType.GuildInstall],
+      contexts: [InteractionContextType.Guild],
+    };
   }
 
   handle(interaction: ContextMenuCommandInteraction): Promise<unknown> {
