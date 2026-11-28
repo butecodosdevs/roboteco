@@ -302,7 +302,7 @@ See [docs/getting-started.md](docs/getting-started.md) for the full Discord app 
 | `pnpm services:up` / `services:down` | Start / stop the local Postgres, Valkey and Garage |
 | `pnpm storage:init` | Create the Garage bucket and keys |
 | `pnpm db:generate` / `db:migrate` | Generate / apply Drizzle migrations |
-| `pnpm db:studio` | Open Drizzle Studio |
+| `pnpm db:studio` | Browse the local database in Drizzle Studio ([details](docs/concepts/database.md#browsing-the-data)) |
 | `pnpm plugins:build` | Build the example plugin and the test fixtures (Rust and Go) |
 | `pnpm prod:up` / `prod:logs` | Start the production stack / follow the bot logs |
 
