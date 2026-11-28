@@ -476,6 +476,7 @@ export class LogsService {
       const via = await this.botAction(guild, 'kick', member.id);
       if (via === 'skip') return null;
       const kick = await this.audit.find(guild, [AuditLogEvent.MemberKick], member.id);
+      if (member.user.bot && !kick && !via) return null;
       const ban =
         kick || via ? null : await this.audit.find(guild, [AuditLogEvent.MemberBanAdd], member.id);
       const kicked = !!(kick || via);

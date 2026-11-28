@@ -13,7 +13,9 @@ import { closeCache } from '@/cache';
 import { inject } from '@/core';
 import { closeDb, db, schema, updateGuildSettings } from '@/db';
 import { AuditService } from '@/modules/logs/audit.service';
+import { GuildMemberRemoveEvent } from '@/modules/logs/events/guild-member-remove.event';
 import { LogsService } from '@/modules/logs/logs.service';
+import { ModerationService } from '@/modules/moderation/moderation.service';
 import { uniqueGuildId } from '../plugins/fakes';
 
 // The log module posts plain-text lines (emoji + time + sentence) to the configured channel.
@@ -326,4 +328,49 @@ test('a channel permission-overwrite change is logged', async () => {
   );
   assert.equal(sent.length, 1);
   assert.ok(sent[0]?.includes('SendMessages'), 'names the permission whose overwrite changed');
+});
+
+test('a bot that leaves is skipped, but a bot that is kicked is logged', async () => {
+  const leave = new GuildMemberRemoveEvent();
+  const member = (guild: any, id: string, bot: boolean) =>
+    ({
+      id,
+      guild,
+      user: { id, username: id, bot },
+      roles: { cache: new Collection() },
+      joinedTimestamp: null,
+    }) as any;
+
+  const left = logChannel();
+  const g1 = await guildWith({ serverLogChannelId: LOG }, 'en-US', left.channel, true);
+  await leave.execute(member(g1, 'bot00000000000002', true));
+  assert.equal(left.sent.length, 0, 'a bot leaving on its own is noise');
+  await leave.execute(member(g1, 'usr00000000000002', false));
+  assert.equal(left.sent.length, 1, 'a member leaving is logged');
+
+  // Kicked through /kick, with the moderation log in another channel.
+  const viaBot = logChannel();
+  const g2 = await guildWith(
+    { serverLogChannelId: LOG, moderationLogChannelId: 'modlog000000000001' },
+    'en-US',
+    viaBot.channel,
+    true,
+  );
+  await inject(ModerationService).expect(g2.id, 'kick', 'bot00000000000003', 'mod00000000000001');
+  await leave.execute(member(g2, 'bot00000000000003', true));
+  assert.equal(viaBot.sent.length, 1);
+  assert.ok(viaBot.sent[0]?.includes('<@bot00000000000003>'), 'names the kicked bot');
+  assert.ok(viaBot.sent[0]?.includes('<@mod00000000000001>'), 'credits the moderator');
+
+  // Kicked from Discord's own menu, found through the audit log.
+  const viaDiscord = logChannel();
+  const g3 = await guildWith({ serverLogChannelId: LOG }, 'en-US', viaDiscord.channel, true);
+  inject(AuditService).simulate(g3.id, {
+    action: AuditLogEvent.MemberKick,
+    targetId: 'bot00000000000004',
+    executorId: 'mod00000000000002',
+  });
+  await leave.execute(member(g3, 'bot00000000000004', true));
+  assert.equal(viaDiscord.sent.length, 1);
+  assert.ok(viaDiscord.sent[0]?.includes('<@mod00000000000002>'), 'credits the moderator');
 });
