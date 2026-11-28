@@ -476,6 +476,8 @@ export class LogsService {
       const via = await this.botAction(guild, 'kick', member.id);
       if (via === 'skip') return null;
       const kick = await this.audit.find(guild, [AuditLogEvent.MemberKick], member.id);
+      // A bot leaving is noise, but a bot being kicked is a moderator's action.
+      if (member.user.bot && !kick && !via) return null;
       const ban =
         kick || via ? null : await this.audit.find(guild, [AuditLogEvent.MemberBanAdd], member.id);
       const kicked = !!(kick || via);

@@ -7,7 +7,6 @@ export class GuildMemberRemoveEvent {
   private readonly logs = inject(LogsService);
 
   async execute(...[member]: ClientEvents[Events.GuildMemberRemove]) {
-    if (member.user.bot) return;
     await this.logs.memberLeft(member);
   }
 }
