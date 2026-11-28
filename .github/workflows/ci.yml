@@ -2,28 +2,18 @@ name: ci
 
 # The bot's tests, on every PR and on push to `main`.
 #
-# ## Why `ubuntu-latest` and not the cluster runner
+# ## Why `ubuntu-latest` and not a self-hosted runner
 #
 # This repository is public: a fork PR runs a stranger's code. On a self-hosted
-# runner that means third-party code with the registry's `config.json` mounted
-# and the cluster daemon next door — not a theoretical risk. A GitHub-hosted
-# runner has no credential at all, and on a public repo it is free.
+# runner that means third-party code with the cluster's credentials mounted and
+# the daemon next door — not a theoretical risk. A GitHub-hosted runner has no
+# credential at all, and on a public repo it is free.
 #
-# The image build is another workflow (`image.yml`). It runs on `main` AND only
-# AFTER this passes: it listens to `workflow_run` of this workflow, not to the
-# `push` event.
+# ## Why `pull_request` AND `push: main`
 #
-# This workflow runs on `pull_request` AND on `push: main`, on purpose. The PR run
-# is what catches the defect before the merge; the `main` run is what serves as
-# the trigger for the build — without it, a direct merge (or a commit without a
-# PR) would test nothing and `image.yml` would have no `workflow_run` to await.
-#
-# ## Why only Postgres and Valkey, and not the whole `docker compose`
-#
-# `tests/panel/boundary.test.ts` forges sessions in the database and proves the allowlist, the
-# guild guard and the read-only settings over real HTTP; the plugin tests count calls through the
-# cache (kv increments, the XP window, the DM rate limit). Neither talks to S3. `config` validates
-# the whole environment at import, so the S3 keys come in as any value.
+# The PR run is what catches the defect before the merge. The `main` run is what
+# keeps the default branch green after a direct merge or a commit pushed without
+# a PR — without it, `main` breakage would only surface on the next PR.
 
 on:
   pull_request:
@@ -102,8 +92,8 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      # The image only ships what esbuild writes, so a file that typecheck accepts but the bundle
-      # cannot resolve would break on deploy and not here.
+      # The image only ships what esbuild writes, so a file that typecheck
+      # accepts but the bundle cannot resolve would break on deploy and not here.
       - name: Build
         run: pnpm build
 
