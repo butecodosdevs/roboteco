@@ -48,4 +48,11 @@ export {
   type OnUserErase,
   resolveApp,
 } from './module';
+export type { RegisteredCommand } from './panel-gateway';
+export {
+  type PanelGateway,
+  panelGateway,
+  refuseDisabled,
+  registerPanelGateway,
+} from './panel-gateway';
 export type { Type } from './types';

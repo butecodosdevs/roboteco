@@ -329,6 +329,13 @@ pnpm prod:logs
 
 Migrations must stay compatible with the previous release, so a rollback never breaks the database. See [docs/operations/production.md](docs/operations/production.md) for releases, Sentry, health checks, backups and restores.
 
+### CI/CD
+
+[`ci.yml`](.github/workflows/ci.yml) runs `typecheck`, `lint`, `build`, a
+migration on a fresh Postgres and the test suite on every pull request and on
+`main`. The suite includes [`tests/panel/boundary.test.ts`](tests/panel/boundary.test.ts),
+which forges sessions and hits the panel over real HTTP.
+
 ---
 
 ## Project structure

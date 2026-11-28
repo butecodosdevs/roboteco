@@ -18,7 +18,14 @@ import {
   PermissionsBitField,
   type UserContextMenuCommandInteraction,
 } from 'discord.js';
-import { inject, On, type PluginCaller, type PluginScope } from '@/core';
+import {
+  inject,
+  On,
+  type PluginCaller,
+  type PluginScope,
+  panelGateway,
+  refuseDisabled,
+} from '@/core';
 import { Cooldowns, replyCooldown } from '@/core/cooldown';
 import { translator } from '@/i18n';
 import {
@@ -181,7 +188,17 @@ export class InteractionCreateEvent {
       if (entry.spec.guildOnly && !interaction.inGuild()) {
         return this.fail(interaction, 'guildOnly', entry.plugin.id);
       }
+      const disabled = refuseDisabled(entry.spec.name, interaction);
+      if (disabled) return disabled;
       if (await this.refuse(interaction, entry.plugin, entry.spec)) return;
+      if (interaction.inGuild()) {
+        panelGateway()?.recordUsage(
+          interaction.guildId,
+          entry.spec.name,
+          interaction.user.id,
+          'plugin',
+        );
+      }
       return this.answer(interaction, entry.plugin, commandInput(interaction, entry.plugin));
     }
 
@@ -221,7 +238,7 @@ export class InteractionCreateEvent {
 
   private async autocomplete(interaction: AutocompleteInteraction) {
     const entry = this.registry.command(interaction.commandName);
-    if (!entry) return;
+    if (!entry || panelGateway()?.isDisabled(entry.spec.name)) return;
     const focused = interaction.options.getFocused(true);
     const input = commandInput(interaction, entry.plugin);
     const choices = await this.engine

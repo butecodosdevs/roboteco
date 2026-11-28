@@ -88,8 +88,16 @@ services:
     environment:
       <<: *app-env
       HEALTH_PORT: "3000"
+      # The container listens on every interface; the port is published on loopback only, for a TLS
+      # proxy on the host.
+      PANEL_HOST: "0.0.0.0"
+      # Lets the Settings tab restart the container after saving a writable setting.
+      ROBOTECO_RESTART: docker
     ports:
-      - "${HEALTH_PUBLISH_PORT:-3000}:3000"
+      - "127.0.0.1:${HEALTH_PUBLISH_PORT:-3000}:3000"
+    volumes:
+      # Settings and command toggles written by the panel survive a redeploy.
+      - ./panel:/app/panel
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -5,10 +5,11 @@ import { t } from '@/i18n';
 import { flushErrors, logger, reportError } from '@/logger';
 import { isDelegatedComponent, kindOf, parseCustomId } from './component';
 import { contextMenuKey } from './context-menu';
-import { startHealthServer } from './health';
+import { startHttpServer } from './http';
 import { JobRunner } from './job';
 import { registerCommandNames, registerModules } from './lifecycle';
 import { privilegedIntents, type ResolvedApp, resolveApp } from './module';
+import { panelGateway } from './panel-gateway';
 import type { Type } from './types';
 
 export interface BootstrapOptions {
@@ -30,15 +31,24 @@ function selectIntents(app: ResolvedApp, allowPrivileged: boolean): GatewayInten
 }
 
 async function route(app: ResolvedApp, interaction: Interaction): Promise<unknown> {
+  const panel = panelGateway();
   if (interaction.isChatInputCommand()) {
-    return app.commands.get(interaction.commandName)?.handle(interaction);
+    const handler = app.commands.get(interaction.commandName);
+    if (handler && interaction.inGuild()) {
+      panel?.recordUsage(interaction.guildId, handler.name, interaction.user.id, 'builtin');
+    }
+    return handler?.handle(interaction);
   }
   if (interaction.isAutocomplete()) {
     return app.commands.get(interaction.commandName)?.autocomplete(interaction);
   }
   if (interaction.isContextMenuCommand()) {
     const key = contextMenuKey(interaction.commandType, interaction.commandName);
-    return app.contextMenus.get(key)?.handle(interaction);
+    const handler = app.contextMenus.get(key);
+    if (handler && interaction.inGuild()) {
+      panel?.recordUsage(interaction.guildId, handler.name, interaction.user.id, 'builtin');
+    }
+    return handler?.handle(interaction);
   }
   if (interaction.isMessageComponent() || interaction.isModalSubmit()) {
     if (isDelegatedComponent(interaction.customId)) return undefined;
@@ -59,6 +69,18 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
   const app = resolveApp(root);
   registerModules(app.modules);
   registerCommandNames([...app.commands.keys(), ...app.contextMenus.map((m) => m.name)]);
+  // Handed straight to the panel, which is the only reader: keeping a copy here would be the
+  // module-level state the structure rules forbid.
+  panelGateway()?.describe({
+    catalog: [
+      ...[...app.commands.values()].map((command) => command.toJSON()),
+      ...[...app.contextMenus.values()].map((menu) => menu.toJSON()),
+    ],
+    builtIn: [...app.commands.keys(), ...app.contextMenus.map((menu) => menu.name)],
+    owners: Object.fromEntries(
+      app.modules.flatMap((module) => module.commands.map((name) => [name, module.name])),
+    ),
+  });
   const client = new Client({
     intents: selectIntents(app, options.privilegedIntents),
     partials: app.partials,
@@ -117,7 +139,7 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
     }
   });
 
-  const health = options.healthPort ? startHealthServer(client, options.healthPort) : undefined;
+  const health = options.healthPort ? startHttpServer(client, options.healthPort) : undefined;
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Shutting down');

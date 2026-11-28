@@ -11,6 +11,7 @@ import {
 } from 'discord.js';
 import { t } from '@/i18n';
 import { Cooldowns, replyCooldown } from './cooldown';
+import { refuseDisabled } from './panel-gateway';
 import { lacksDefaultPermissions, refuseMissing } from './permissions';
 import type { Type } from './types';
 
@@ -76,6 +77,8 @@ export class ContextMenuHandler {
   }
 
   handle(interaction: ContextMenuCommandInteraction): Promise<unknown> {
+    const disabled = refuseDisabled(this.data.name, interaction);
+    if (disabled) return disabled;
     if (!interaction.inCachedGuild()) {
       return interaction.reply({
         content: t(interaction.locale, 'errors.guildOnly'),

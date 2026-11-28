@@ -13,6 +13,7 @@ import {
 } from 'discord.js';
 import { t } from '@/i18n';
 import { Cooldowns, replyCooldown } from './cooldown';
+import { panelGateway, refuseDisabled } from './panel-gateway';
 import { lacksDefaultPermissions, refuseMissing } from './permissions';
 import type { Type } from './types';
 
@@ -181,6 +182,8 @@ export class CommandHandler {
   }
 
   handle(interaction: ChatInputCommandInteraction): Promise<unknown> {
+    const disabled = refuseDisabled(this.name, interaction);
+    if (disabled) return disabled;
     if (this.meta.guildOnly && !interaction.inCachedGuild()) {
       return interaction.reply({
         content: t(interaction.locale, 'errors.guildOnly'),
@@ -199,6 +202,7 @@ export class CommandHandler {
   }
 
   autocomplete(interaction: AutocompleteInteraction): Promise<unknown> {
+    if (panelGateway()?.isDisabled(this.name)) return interaction.respond([]);
     if (this.meta.guildOnly && !interaction.inCachedGuild()) return interaction.respond([]);
     if (this.missingPermissions(interaction) !== null) return interaction.respond([]);
     const handler = this.handlerFor(this.keyOf(interaction));
