@@ -1,5 +1,5 @@
 import { Client, Events, type GatewayIntentBits, type Interaction, MessageFlags } from 'discord.js';
-import { closeCache } from '@/cache';
+import { cache, closeCache } from '@/cache';
 import { closeDb } from '@/db';
 import { t } from '@/i18n';
 import { flushErrors, logger, reportError } from '@/logger';
@@ -8,6 +8,14 @@ import { contextMenuKey } from './context-menu';
 import { startHttpServer } from './http';
 import { JobRunner } from './job';
 import { registerCommandNames, registerModules } from './lifecycle';
+import {
+  eventDuration,
+  eventsTotal,
+  gatewayReconnects,
+  interactionDuration,
+  interactionsTotal,
+  watchClient,
+} from './metrics';
 import { privilegedIntents, type ResolvedApp, resolveApp } from './module';
 import { panelGateway } from './panel-gateway';
 import type { Type } from './types';
@@ -65,6 +73,70 @@ async function route(app: ResolvedApp, interaction: Interaction): Promise<unknow
   return undefined;
 }
 
+type InteractionLabels = { kind: string; name: string };
+
+/** Labels for an interaction the core routes itself; null for ones plugins and modules answer. */
+function describe(app: ResolvedApp, interaction: Interaction): InteractionLabels | null {
+  if (interaction.isChatInputCommand()) {
+    if (!app.commands.has(interaction.commandName)) return null;
+    const name = [
+      interaction.commandName,
+      interaction.options.getSubcommandGroup(false),
+      interaction.options.getSubcommand(false),
+    ];
+    return { kind: 'command', name: name.filter(Boolean).join(' ') };
+  }
+  if (interaction.isAutocomplete()) {
+    if (!app.commands.has(interaction.commandName)) return null;
+    return { kind: 'autocomplete', name: interaction.commandName };
+  }
+  if (interaction.isContextMenuCommand()) {
+    const key = contextMenuKey(interaction.commandType, interaction.commandName);
+    return app.contextMenus.has(key)
+      ? { kind: 'context_menu', name: interaction.commandName }
+      : null;
+  }
+  if (interaction.isMessageComponent() || interaction.isModalSubmit()) {
+    if (isDelegatedComponent(interaction.customId)) return null;
+    return {
+      kind: interaction.isModalSubmit() ? 'modal' : 'component',
+      name: parseCustomId(interaction.customId).id,
+    };
+  }
+  return null;
+}
+
+/** Routes one interaction, records its metrics and answers with a generic error if it throws. */
+export async function handleInteraction(app: ResolvedApp, interaction: Interaction): Promise<void> {
+  const labels = describe(app, interaction);
+  const stop = labels ? interactionDuration.startTimer(labels) : undefined;
+  try {
+    await route(app, interaction);
+    if (labels) interactionsTotal.inc({ ...labels, outcome: 'ok' });
+  } catch (error) {
+    if (labels) interactionsTotal.inc({ ...labels, outcome: 'error' });
+    reportError(
+      error,
+      {
+        interaction: interaction.id,
+        type: interaction.type,
+        guild: interaction.guildId,
+        user: interaction.user.id,
+      },
+      'Interaction failed',
+    );
+    if (!interaction.isRepliable()) return;
+    const reply = {
+      content: t(interaction.locale, 'errors.commandFailed'),
+      flags: MessageFlags.Ephemeral,
+    } as const;
+    if (interaction.replied || interaction.deferred) await interaction.followUp(reply);
+    else await interaction.reply(reply);
+  } finally {
+    stop?.();
+  }
+}
+
 export async function bootstrap(root: Type, options: BootstrapOptions): Promise<Client> {
   const app = resolveApp(root);
   registerModules(app.modules);
@@ -89,11 +161,17 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
   for (const job of app.jobs) jobs.register(job);
 
   for (const event of app.events) {
+    const labels = { event: event.name, handler: event.handler };
     const listener = async (...args: unknown[]) => {
+      const stop = eventDuration.startTimer(labels);
       try {
         await event.execute(...args);
+        eventsTotal.inc({ ...labels, outcome: 'ok' });
       } catch (error) {
+        eventsTotal.inc({ ...labels, outcome: 'error' });
         reportError(error, { event: event.name }, 'Event handler failed');
+      } finally {
+        stop();
       }
     };
     if (event.once) client.once(event.name, listener);
@@ -101,6 +179,9 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
   }
 
   client.once(Events.ClientReady, async (ready) => {
+    // The cache connects lazily, so until something used it /health and /metrics reported it as
+    // down. The bot uses it anyway; connect now. A failure is logged by the cache's error handler.
+    if (cache.status === 'wait') await cache.connect().catch(() => undefined);
     for (const { name, instance } of app.modules) {
       try {
         await instance.onReady?.(ready);
@@ -115,30 +196,9 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
     );
   });
 
-  client.on(Events.InteractionCreate, async (interaction) => {
-    try {
-      await route(app, interaction);
-    } catch (error) {
-      reportError(
-        error,
-        {
-          interaction: interaction.id,
-          type: interaction.type,
-          guild: interaction.guildId,
-          user: interaction.user.id,
-        },
-        'Interaction failed',
-      );
-      if (!interaction.isRepliable()) return;
-      const reply = {
-        content: t(interaction.locale, 'errors.commandFailed'),
-        flags: MessageFlags.Ephemeral,
-      } as const;
-      if (interaction.replied || interaction.deferred) await interaction.followUp(reply);
-      else await interaction.reply(reply);
-    }
-  });
+  client.on(Events.InteractionCreate, (interaction) => handleInteraction(app, interaction));
 
+  watchClient(client);
   const health = options.healthPort ? startHttpServer(client, options.healthPort) : undefined;
 
   const shutdown = async (signal: string) => {
@@ -163,10 +223,14 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
   });
   client.on(Events.Error, (error) => reportError(error, {}, 'Discord client error'));
   client.on(Events.Warn, (message) => logger.warn(message));
-  client.on(Events.ShardDisconnect, (_event, shard) =>
-    logger.warn({ shard }, 'Gateway disconnected'),
-  );
-  client.on(Events.ShardResume, (shard) => logger.info({ shard }, 'Gateway resumed'));
+  client.on(Events.ShardDisconnect, (_event, shard) => {
+    gatewayReconnects.inc({ kind: 'disconnect' });
+    logger.warn({ shard }, 'Gateway disconnected');
+  });
+  client.on(Events.ShardResume, (shard) => {
+    gatewayReconnects.inc({ kind: 'resume' });
+    logger.info({ shard }, 'Gateway resumed');
+  });
 
   await client.login(options.token);
   return client;
