@@ -209,7 +209,9 @@ export class CommandHandler {
   }
 
   autocomplete(interaction: AutocompleteInteraction): Promise<unknown> {
-    if (this.meta.guildOnly && !interaction.inCachedGuild()) return interaction.respond([]);
+    // Same guard as `handle`: an uncached guild must not silently return no
+    // suggestions to a member who is typing in a server.
+    if (this.meta.guildOnly && !interaction.inGuild()) return interaction.respond([]);
     if (this.missingPermissions(interaction) !== null) return interaction.respond([]);
     const handler = this.handlerFor(this.keyOf(interaction));
     if (!handler?.autocomplete) return interaction.respond([]);
