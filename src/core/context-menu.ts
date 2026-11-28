@@ -1,5 +1,6 @@
 import {
   ApplicationCommandType,
+  ApplicationIntegrationType,
   type ContextMenuCommandBuilder,
   type ContextMenuCommandInteraction,
   InteractionContextType,
@@ -67,11 +68,17 @@ export class ContextMenuHandler {
   }
 
   toJSON(): RESTPostAPIContextMenuApplicationCommandsJSONBody {
-    return { ...this.data.toJSON(), contexts: [InteractionContextType.Guild] };
+    // Guild-only, same reasoning as `Command.toJSON`.
+    return {
+      ...this.data.toJSON(),
+      integration_types: [ApplicationIntegrationType.GuildInstall],
+      contexts: [InteractionContextType.Guild],
+    };
   }
 
   handle(interaction: ContextMenuCommandInteraction): Promise<unknown> {
-    if (!interaction.inCachedGuild()) {
+    // See `Command.handle` for why this is `inGuild` and not `inCachedGuild`.
+    if (!interaction.inGuild()) {
       return interaction.reply({
         content: t(interaction.locale, 'errors.guildOnly'),
         flags: MessageFlags.Ephemeral,
