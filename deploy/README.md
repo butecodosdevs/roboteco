@@ -79,12 +79,12 @@ dois redirects em sequência não fecham.
 
 ### 4. Imagem
 
-O pipeline inteiro vive no repositório do bot:
+O pipeline inteiro vive neste repositório:
 
 | Workflow | Onde roda | O que faz |
 | --- | --- | --- |
 | `ci.yml` | `ubuntu-latest` | typecheck, lint, migração num banco novo, `panel:check` |
-| `image.yml` | `vps-arm64` | build arm64, push, commit do digest aqui |
+| `image.yml` | `vps-arm64` | build arm64, push, commit do digest em `deploy/` |
 
 A divisão não é preferência. `ci.yml` roda em runner do GitHub porque este repo
 é público e recebe PR de fork: código de estranho nunca deve rodar num pod que
@@ -93,10 +93,15 @@ registry é `registry.support.svc.cluster.local:5000` — HTTP puro, sem DNS
 público, só alcançável de dentro do cluster. Nenhum runner do GitHub empurraria
 imagem para lá.
 
-O deploy é um commit: `image.yml` faz `git clone` deste repositório com a deploy
-key `INFRA_DEPLOY_KEY` (write em um repo só), roda `.github/scripts/bump-digest.sh`
-e commita o digest. O ArgoCD aplica. O pod não fala com a API do cluster e não
-existe PAT de conta no repositório do bot.
+O deploy é um commit: `image.yml` roda `scripts/bump-digest.sh`, commita o
+digest em `deploy/deployment.yaml` com o `GITHUB_TOKEN` do próprio run
+(`contents: write`, sem deploy key e sem PAT) e chama o webhook do ArgoCD para
+ele reler o git na hora. O ArgoCD aplica.
+
+**O commit do digest não dispara outro build.** Ele vai para `main` com
+`[skip ci]` na mensagem, e `ci.yml` também ignora `deploy/**` e
+`kustomization.yaml` no gatilho de push. Sem os dois, o ciclo seria: commit →
+`ci` → `image` → build → digest novo → commit.
 
 Disparar à mão:
 
