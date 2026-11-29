@@ -1,0 +1,53 @@
+import { and, eq, lt } from 'drizzle-orm';
+import { Injectable } from '@/core';
+import { db, schema } from '@/db';
+
+export interface DetailSection {
+  heading: string;
+  lines: string[];
+}
+
+export interface LogDetails {
+  id: number;
+  guildId: string;
+  title: string;
+  sections: DetailSection[];
+}
+
+export const detailsRetentionDays = 30;
+
+const table = schema.logDetails;
+
+@Injectable()
+export class LogDetailsService {
+  async store(guildId: string, title: string, sections: DetailSection[]): Promise<number> {
+    const [row] = await db
+      .insert(table)
+      .values({ guildId, title, sections })
+      .returning({ id: table.id });
+    if (!row) throw new Error('log_details insert returned nothing');
+    return row.id;
+  }
+
+  /** Null when the row expired, was purged with the server, or belongs to another server. */
+  async get(guildId: string, id: number): Promise<LogDetails | null> {
+    const [row] = await db
+      .select()
+      .from(table)
+      .where(and(eq(table.id, id), eq(table.guildId, guildId)));
+    return row ?? null;
+  }
+
+  async purgeGuild(guildId: string): Promise<void> {
+    await db.delete(table).where(eq(table.guildId, guildId));
+  }
+
+  async purgeExpired(now = new Date()): Promise<number> {
+    const cutoff = new Date(now.getTime() - detailsRetentionDays * 24 * 60 * 60 * 1000);
+    const removed = await db
+      .delete(table)
+      .where(lt(table.createdAt, cutoff))
+      .returning({ id: table.id });
+    return removed.length;
+  }
+}

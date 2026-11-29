@@ -127,6 +127,13 @@
       "when": 1795928559030,
       "tag": "0017_command_publishes",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795939782412,
+      "tag": "0018_log_details",
+      "breakpoints": true
     }
   ]
 }

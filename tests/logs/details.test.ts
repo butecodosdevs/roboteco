@@ -1,0 +1,297 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import {
+  Collection,
+  ComponentType,
+  MessageFlags,
+  OverwriteType,
+  PermissionFlagsBits,
+  PermissionsBitField,
+} from 'discord.js';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
+import '@/app.module';
+import { closeCache } from '@/cache';
+import { inject } from '@/core';
+import { closeDb, db, schema, updateGuildSettings } from '@/db';
+import { t } from '@/i18n';
+import { LogDetailsButton } from '@/modules/logs/components/log-details.button';
+import { PurgeLogDetailsJob } from '@/modules/logs/jobs/purge-log-details.job';
+import { LogDetailsService } from '@/modules/logs/log-details.service';
+import { LogsModule } from '@/modules/logs/logs.module';
+import { LogsService } from '@/modules/logs/logs.service';
+import { uniqueGuildId } from '../plugins/fakes';
+
+const service = inject(LogsService);
+const button = new LogDetailsButton();
+const LOG = 'logchan00000000002';
+const created: string[] = [];
+
+after(async () => {
+  await db.delete(schema.logDetails).where(inArray(schema.logDetails.guildId, created));
+  for (const id of created) await db.delete(schema.guilds).where(eq(schema.guilds.id, id));
+  await closeDb();
+  await closeCache();
+});
+
+/** Every text display, and the custom ids of the buttons that can be pressed. */
+function read(payload: any): { text: string; buttons: string[] } {
+  const text: string[] = [];
+  const buttons: string[] = [];
+  const walk = (node: any) => {
+    if (node.type === ComponentType.TextDisplay) text.push(node.content);
+    if (node.type === ComponentType.Button && node.custom_id && !node.disabled) {
+      buttons.push(node.custom_id);
+    }
+    for (const child of node.components ?? []) walk(child);
+  };
+  for (const component of payload.components ?? []) {
+    walk(typeof component.toJSON === 'function' ? component.toJSON() : component);
+  }
+  return { text: text.join('\n'), buttons };
+}
+
+async function guildIn(locale = 'en-US') {
+  const posts: any[] = [];
+  const channel = {
+    id: LOG,
+    isSendable: () => true,
+    send: async (payload: any) => {
+      posts.push(payload);
+      return {};
+    },
+  };
+  const id = uniqueGuildId();
+  created.push(id);
+  await updateGuildSettings(id, locale, { serverLogChannelId: LOG });
+  const guild = {
+    id,
+    preferredLocale: locale,
+    members: { me: { permissions: new PermissionsBitField([]) } },
+    client: { user: { id: 'bot00000000000001' } },
+    channels: { fetch: async (cid: string) => (cid === LOG ? channel : null) },
+    fetchAuditLogs: async () => null,
+  } as any;
+  return { guild, posts };
+}
+
+const overwrite = (id: string, allow: bigint[], deny: bigint[] = []) => ({
+  id,
+  type: OverwriteType.Role,
+  allow: new PermissionsBitField(allow),
+  deny: new PermissionsBitField(deny),
+});
+
+function channel(guild: any, over: Record<string, unknown>, overwrites: any[]) {
+  return {
+    guild,
+    id: 'c1',
+    name: 'tickets',
+    parentId: null,
+    parent: null,
+    permissionsLocked: false,
+    toString: () => '<#c1>',
+    permissionOverwrites: { cache: new Collection(overwrites.map((o) => [o.id, o])) },
+    ...over,
+  } as any;
+}
+
+async function press(guild: any, customId: string, canViewAuditLog = true, locale = 'en-US') {
+  const replies: any[] = [];
+  const [, ...args] = customId.split(':');
+  await button.execute(
+    {
+      guildId: guild.id,
+      locale,
+      memberPermissions: new PermissionsBitField(
+        canViewAuditLog ? [PermissionFlagsBits.ViewAuditLog] : [],
+      ),
+      reply: async (payload: any) => replies.push({ kind: 'reply', payload }),
+      update: async (payload: any) => replies.push({ kind: 'update', payload }),
+    } as any,
+    args,
+  );
+  return replies[0];
+}
+
+test('moving a channel into a category it syncs with logs one line, the diff behind the button', async () => {
+  const { guild, posts } = await guildIn();
+  const flags = Object.values(PermissionFlagsBits).slice(0, 30);
+  await service.channelUpdated(
+    channel(guild, { parentId: 'cat-a', parent: { name: 'MODERACAO' } }, [overwrite('r1', flags)]),
+    channel(guild, { parentId: 'cat-b', parent: { name: 'FORUNS' }, permissionsLocked: true }, [
+      overwrite('r1', []),
+      overwrite('r2', [], [PermissionFlagsBits.ViewChannel]),
+    ]),
+  );
+  assert.equal(posts.length, 1);
+  const { text, buttons } = read(posts[0]);
+  assert.equal(text.split('\n').length, 1, 'one line');
+  assert.ok(text.includes(t('en-US', 'logs.log.changeSynced', { category: 'FORUNS' })));
+  assert.ok(
+    !text.includes(t('en-US', 'logs.permissions.CreateInstantInvite')),
+    'no permission in the line itself',
+  );
+  assert.equal(buttons.length, 1, 'the diff is behind a button');
+});
+
+test('an overwrite change lists exactly the permissions that moved, grouped by result', async () => {
+  const { guild, posts } = await guildIn();
+  const P = PermissionFlagsBits;
+  await service.channelUpdated(
+    channel(guild, {}, [overwrite('r1', [P.SendMessages, P.ViewChannel], [P.AttachFiles])]),
+    channel(guild, {}, [overwrite('r1', [P.AttachFiles, P.EmbedLinks, P.ViewChannel])]),
+  );
+  const [customId] = read(posts[0]).buttons;
+  const reply = await press(guild, customId as string);
+  assert.equal(reply.kind, 'reply');
+  assert.ok(reply.payload.flags & MessageFlags.Ephemeral, 'only the member who pressed sees it');
+  const lines = read(reply.payload).text.split('\n');
+  const name = (flag: string) => t('en-US', `logs.permissions.${flag}` as any);
+  const allowed = lines.find((l) => l.startsWith('✅')) ?? '';
+  const reset = lines.find((l) => l.startsWith('➖')) ?? '';
+  assert.ok(allowed.includes(name('AttachFiles')) && allowed.includes(name('EmbedLinks')));
+  assert.ok(!allowed.includes(name('SendMessages')));
+  assert.ok(reset.includes(name('SendMessages')), 'an allow that was removed is back to default');
+  assert.ok(!lines.some((l) => l.startsWith('❌')), 'nothing became denied');
+  assert.ok(!lines.join('\n').includes(name('ViewChannel')), 'an unchanged permission is left out');
+});
+
+test('a Portuguese server reads the permissions by their Portuguese names', async () => {
+  const { guild, posts } = await guildIn('pt-BR');
+  await service.channelUpdated(
+    channel(guild, {}, [overwrite('r1', [])]),
+    channel(guild, {}, [overwrite('r1', [PermissionFlagsBits.AttachFiles])]),
+  );
+  const [customId] = read(posts[0]).buttons;
+  const details = read((await press(guild, customId as string)).payload).text;
+  assert.ok(details.includes(t('pt-BR', 'logs.permissions.AttachFiles')));
+  assert.notEqual(t('pt-BR', 'logs.permissions.AttachFiles'), 'AttachFiles');
+  assert.ok(!details.includes('AttachFiles'), 'never the API flag');
+});
+
+test('only a member who can view the audit log sees the details', async () => {
+  const { guild, posts } = await guildIn();
+  await service.channelUpdated(
+    channel(guild, {}, [overwrite('r1', [])]),
+    channel(guild, {}, [overwrite('r1', [PermissionFlagsBits.SendMessages])]),
+  );
+  const [customId] = read(posts[0]).buttons;
+  const refused = await press(guild, customId as string, false);
+  assert.ok(refused.payload.flags & MessageFlags.Ephemeral);
+  assert.equal(refused.payload.components, undefined, 'no details');
+  assert.ok(!String(refused.payload.content).includes('<@&r1>'));
+});
+
+test('details too long for one message are split into pages, and every change is on one', async () => {
+  const { guild, posts } = await guildIn();
+  const roles = Array.from({ length: 25 }, (_, i) => `role${String(i).padStart(2, '0')}`);
+  await service.channelUpdated(
+    channel(
+      guild,
+      {},
+      roles.map((id) => overwrite(id, [])),
+    ),
+    channel(
+      guild,
+      {},
+      roles.map((id) => overwrite(id, [PermissionFlagsBits.SendMessages])),
+    ),
+  );
+  const [customId] = read(posts[0]).buttons;
+  const first = await press(guild, customId as string);
+  const seen = [read(first.payload).text];
+  let page = first;
+  for (let index = 1; index < 10; index++) {
+    const next = `${customId}:${index}`;
+    if (!read(page.payload).buttons.includes(next)) break;
+    page = await press(guild, next);
+    assert.equal(page.kind, 'update', 'paging edits the same private message');
+    seen.push(read(page.payload).text);
+  }
+  assert.ok(seen.length > 1, 'more than one page');
+  for (const role of roles) {
+    assert.ok(
+      seen.some((text) => text.includes(`<@&${role}>`)),
+      `${role} is on a page`,
+    );
+  }
+});
+
+test('expired details and a server the bot left answer that they expired', async () => {
+  const { guild, posts } = await guildIn();
+  await service.channelUpdated(
+    channel(guild, {}, [overwrite('r1', [])]),
+    channel(guild, {}, [overwrite('r1', [PermissionFlagsBits.SendMessages])]),
+  );
+  const [customId] = read(posts[0]).buttons;
+  await new LogsModule().onGuildRemove(guild.id);
+  const rows = await db
+    .select()
+    .from(schema.logDetails)
+    .where(eq(schema.logDetails.guildId, guild.id));
+  assert.equal(rows.length, 0, 'leaving the server deletes its details');
+  const answer = await press(guild, customId as string);
+  assert.equal(answer.payload.content, t('en-US', 'logs.details.expired'));
+});
+
+test('the daily cleanup deletes details older than 30 days and keeps fresh ones', async () => {
+  const { guild } = await guildIn();
+  const store = inject(LogDetailsService);
+  const old = await store.store(guild.id, 'old', [{ heading: 'h', lines: ['l'] }]);
+  const fresh = await store.store(guild.id, 'fresh', [{ heading: 'h', lines: ['l'] }]);
+  await db
+    .update(schema.logDetails)
+    .set({ createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) })
+    .where(eq(schema.logDetails.id, old));
+  const [last] = await db
+    .select({ id: sql<number>`coalesce(max(${schema.scheduledJobs.id}), 0)` })
+    .from(schema.scheduledJobs);
+  try {
+    await new PurgeLogDetailsJob().execute({});
+    assert.equal(await store.get(guild.id, old), null, 'the old row is gone');
+    assert.ok(await store.get(guild.id, fresh), 'the fresh row stays');
+  } finally {
+    // The job schedules its next run; remove only the one this test caused.
+    await db
+      .delete(schema.scheduledJobs)
+      .where(
+        and(
+          eq(schema.scheduledJobs.name, 'logs.purgeDetails'),
+          gt(schema.scheduledJobs.id, last?.id ?? 0),
+        ),
+      );
+  }
+});
+
+test('a role gaining many permissions is summed up in the line and listed behind the button', async () => {
+  const { guild, posts } = await guildIn();
+  const P = PermissionFlagsBits;
+  const gained = [P.KickMembers, P.BanMembers, P.ManageChannels, P.ManageRoles, P.ManageMessages];
+  const base = {
+    guild,
+    id: 'r1',
+    name: 'Staff',
+    color: 0,
+    hoist: false,
+    mentionable: false,
+    toString: () => '<@&r1>',
+  };
+  await service.roleUpdated(
+    { ...base, permissions: new PermissionsBitField([P.SendMessages]) } as any,
+    { ...base, permissions: new PermissionsBitField(gained) } as any,
+  );
+  const { text, buttons } = read(posts[0]);
+  const name = (flag: string) => t('en-US', `logs.permissions.${flag}` as any);
+  assert.ok(!text.includes(name('BanMembers')), 'six changes are too many for the line');
+  assert.equal(buttons.length, 1);
+  const details = read((await press(guild, buttons[0] as string)).payload).text;
+  for (const flag of [
+    'KickMembers',
+    'BanMembers',
+    'ManageChannels',
+    'ManageRoles',
+    'SendMessages',
+  ]) {
+    assert.ok(details.includes(name(flag)), `${flag} is listed`);
+  }
+});

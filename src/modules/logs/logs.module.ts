@@ -1,5 +1,6 @@
 import { GatewayIntentBits, Partials } from 'discord.js';
-import { Module } from '@/core';
+import { ensureScheduled, inject, Module, type OnGuildRemove, type OnReady } from '@/core';
+import { LogDetailsButton } from './components/log-details.button';
 import { ChannelCreateEvent } from './events/channel-create.event';
 import { ChannelDeleteEvent } from './events/channel-delete.event';
 import { ChannelUpdateEvent } from './events/channel-update.event';
@@ -15,6 +16,8 @@ import { RoleCreateEvent } from './events/role-create.event';
 import { RoleDeleteEvent } from './events/role-delete.event';
 import { RoleUpdateEvent } from './events/role-update.event';
 import { VoiceStateUpdateEvent } from './events/voice-state-update.event';
+import { PurgeLogDetailsJob, purgeIntervalMs } from './jobs/purge-log-details.job';
+import { LogDetailsService } from './log-details.service';
 
 @Module({
   intents: [
@@ -25,6 +28,8 @@ import { VoiceStateUpdateEvent } from './events/voice-state-update.event';
     GatewayIntentBits.GuildVoiceStates,
   ],
   partials: [Partials.Message, Partials.Channel, Partials.GuildMember],
+  components: [LogDetailsButton],
+  jobs: [PurgeLogDetailsJob],
   events: [
     MessageUpdateEvent,
     MessageDeleteEvent,
@@ -43,4 +48,14 @@ import { VoiceStateUpdateEvent } from './events/voice-state-update.event';
     VoiceStateUpdateEvent,
   ],
 })
-export class LogsModule {}
+export class LogsModule implements OnReady, OnGuildRemove {
+  private readonly details = inject(LogDetailsService);
+
+  onReady() {
+    return ensureScheduled(PurgeLogDetailsJob, new Date(Date.now() + purgeIntervalMs), {});
+  }
+
+  onGuildRemove(guildId: string) {
+    return this.details.purgeGuild(guildId);
+  }
+}
