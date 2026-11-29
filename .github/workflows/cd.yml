@@ -169,12 +169,26 @@ jobs:
         if: always()
         run: |
           set -uo pipefail
-          # `until=168h` keeps a week of BuildKit cache, which is what makes the
-          # next build of an unchanged Dockerfile fast. `image prune -f` removes
-          # only untagged layers; the `:latest` and `:$SHA` tags stay, and the
-          # manifest pins a digest anyway, so no deployed image depends on this
-          # daemon's copy.
-          docker builder prune -f --filter until=168h || true
+          # ## Why `--max-used-space` and not `--filter until`
+          #
+          # `--filter until=168h` was the first choice here and it is a no-op on
+          # this daemon. Measured on docker 27.5.1 with an idle dind holding 651
+          # entries / 10.15Gi of BuildKit cache: `builder prune -f --filter
+          # until=168h` returned `Total: 0B`, and the cache was still there. The
+          # local builder's cache has no per-record last-used time for the filter
+          # to compare against, so the filter matches nothing and the step
+          # silently does nothing while looking green.
+          #
+          # A cap on used space is enforced by the builder itself and was
+          # verified on the same daemon: `--max-used-space 100mb` took 677.1Mi
+          # down to 75.8Mi, and `--max-used-space 2gb` then held it there. The
+          # newest entries are kept, which is what makes the next build of an
+          # unchanged Dockerfile fast — the eviction is by space, not age.
+          #
+          # `image prune -f` removes only untagged layers; the `:latest` and
+          # `:$SHA` tags stay, and the manifest pins a digest anyway, so no
+          # deployed image depends on this daemon's copy.
+          docker builder prune -f --max-used-space 2gb || true
           docker image prune -f || true
           docker system df || true
 
