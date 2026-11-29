@@ -17,7 +17,7 @@ export class LogStatusSubcommand {
     const disabled = new Set(settings?.serverLogDisabledEvents ?? []);
     const ignored = settings?.serverLogIgnoredChannels ?? [];
 
-    const embed = new EmbedBuilder().setColor(0x3498db).setTitle(tr('logs.replies.statusTitle'));
+    const embed = new EmbedBuilder().setTitle(tr('logs.replies.statusTitle'));
     embed.addFields({
       name: tr('logs.replies.statusChannel'),
       value: settings?.serverLogChannelId

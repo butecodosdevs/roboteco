@@ -12,18 +12,33 @@ export function renderOpenDrop(
 ): Pick<MessageCreateOptions, 'embeds'> {
   return {
     embeds: [
-      new EmbedBuilder()
-        .setColor(0xf1c40f)
-        .setTitle(t(locale, 'drops.drop.title'))
-        .setDescription(
-          t(locale, 'drops.drop.description', {
-            emoji: dropEmoji,
-            winners: drop.winners,
-            xp: drop.xp,
-            when: relativeTime(drawAt),
-          }),
-        ),
+      new EmbedBuilder().setTitle(t(locale, 'drops.drop.title')).setDescription(
+        t(locale, 'drops.drop.description', {
+          emoji: dropEmoji,
+          winners: drop.winners,
+          xp: drop.xp,
+          when: relativeTime(drawAt),
+        }),
+      ),
     ],
+  };
+}
+
+export function renderDrawnDrop(
+  locale: string,
+  result: { winnerIds: string[]; xp: number; entrants: number },
+): Pick<MessageCreateOptions, 'embeds'> {
+  const mentions = result.winnerIds.map((id) => `<@${id}>`).join(', ');
+  const summary =
+    result.winnerIds.length > 0
+      ? t(locale, 'drops.drop.ended', {
+          winners: mentions,
+          xp: result.xp,
+          entrants: result.entrants,
+        })
+      : t(locale, 'drops.drop.noEntries');
+  return {
+    embeds: [new EmbedBuilder().setTitle(t(locale, 'drops.drop.title')).setDescription(summary)],
   };
 }
 
@@ -49,22 +64,11 @@ export class DrawDropJob {
 
     const tr = translator(guild.preferredLocale);
     const mentions = winnerIds.map((id) => `<@${id}>`).join(', ');
-    const summary =
-      winnerIds.length > 0
-        ? tr('drops.drop.ended', { winners: mentions, xp: drop.xp, entrants })
-        : tr('drops.drop.noEntries');
     const channel = await client.channels.fetch(channelId).catch(() => null);
     if (!channel?.isTextBased() || channel.isDMBased()) return;
     const message = await channel.messages.fetch(messageId).catch(() => null);
     await message
-      ?.edit({
-        embeds: [
-          new EmbedBuilder()
-            .setColor(0x95a5a6)
-            .setTitle(tr('drops.drop.title'))
-            .setDescription(summary),
-        ],
-      })
+      ?.edit(renderDrawnDrop(guild.preferredLocale, { winnerIds, xp: drop.xp, entrants }))
       .catch(() => undefined);
     if (winnerIds.length > 0) {
       await channel

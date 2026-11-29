@@ -26,7 +26,6 @@ export class RankCommand {
     const { level, current, needed } = levelFor(row.xp);
     const position = await this.levels.position(interaction.guildId, row.xp);
     const embed = new EmbedBuilder()
-      .setColor(0x5865f2)
       .setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() })
       .addFields(
         { name: tr('levels.card.level'), value: String(level), inline: true },

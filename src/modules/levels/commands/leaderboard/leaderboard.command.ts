@@ -25,7 +25,6 @@ export class LeaderboardCommand {
       }),
     );
     const embed = new EmbedBuilder()
-      .setColor(0xf1c40f)
       .setTitle(tr('levels.board.title'))
       .setDescription(lines.join('\n'));
     return interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } });

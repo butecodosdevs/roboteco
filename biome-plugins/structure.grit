@@ -125,5 +125,16 @@ or {
   JsClassDeclaration(decorators=$decs, id=$name) where {
     $decs <: contains JsDecorator(),
     register_diagnostic(span=$name, message="Decorated classes must be exported so a module can register them.")
+  },
+  `$embed.setColor($...)` as $d where {
+    register_diagnostic(span=$d, message="Embeds are ghost-themed (no color). Show state in the text instead.")
+  },
+  `new EmbedBuilder($data)` as $d where {
+    $data <: contains `color: $_`,
+    register_diagnostic(span=$d, message="Embeds are ghost-themed (no color). Show state in the text instead.")
+  },
+  `EmbedBuilder.from($data)` as $d where {
+    $data <: contains `color: $_`,
+    register_diagnostic(span=$d, message="Embeds are ghost-themed (no color). Show state in the text instead.")
   }
 }

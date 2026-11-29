@@ -430,7 +430,6 @@ func handleEvent() int32 {
 			congrats := roboteco.Embed{
 				Title:       "🎉 Level up!",
 				Description: fmt.Sprintf("<@%s> reached level **%d**.", up.UserID, up.Level),
-				Color:       0x57F287,
 			}
 			_, err = roboteco.Messages.Send(channel, roboteco.Message{Embeds: []roboteco.Embed{congrats}})
 			return err

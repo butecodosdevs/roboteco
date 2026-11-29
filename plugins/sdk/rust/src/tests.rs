@@ -10,7 +10,7 @@ fn to_json(value: impl serde::Serialize) -> Value {
 fn reply_with_embed_buttons_and_select_matches_the_contract() {
     let response = Response::reply(
         Message::text("Pick")
-            .embed(Embed::new().title("Poll").color(0x123456).inline_field("A", "1").footer("f").thumbnail(""))
+            .embed(Embed::new().title("Poll").inline_field("A", "1").footer("f").thumbnail(""))
             .buttons([Button::primary("yes", "Yes").emoji("👍"), Button::link("https://example.com", "Docs")])
             .select(Select::new("color").placeholder("Color").option("Red", "red").option_with(SelectOption::new("Blue", "blue").selected())),
     )
@@ -21,7 +21,7 @@ fn reply_with_embed_buttons_and_select_matches_the_contract() {
             {
                 "type": "reply",
                 "content": "Pick",
-                "embeds": [{ "title": "Poll", "color": 0x123456, "fields": [{ "name": "A", "value": "1", "inline": true }], "footer": { "text": "f" } }],
+                "embeds": [{ "title": "Poll", "fields": [{ "name": "A", "value": "1", "inline": true }], "footer": { "text": "f" } }],
                 "components": [
                     [
                         { "type": "button", "style": "primary", "label": "Yes", "emoji": "👍", "id": "yes" },

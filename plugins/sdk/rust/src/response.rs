@@ -157,7 +157,6 @@ impl From<Embed> for Message {
 /// ```ignore
 /// Embed::new()
 ///     .title("Profile")
-///     .color(0x5865F2)
 ///     .inline_field("Level", "3")
 ///     .inline_field("XP", "420")
 ///     .footer("roboteco")
@@ -235,7 +234,9 @@ impl Embed {
         self.url = url(link);
         self
     }
-    /// The side bar colour, as `0xRRGGBB`.
+    /// The side bar colour, as `0xRRGGBB`. The host ignores it: roboteco's embeds are
+    /// ghost-themed, with no colour, so every plugin looks like the rest of the bot.
+    #[deprecated(note = "embeds are ghost-themed; the host ignores color")]
     pub fn color(mut self, rgb: u32) -> Self {
         self.color = Some(rgb.min(0xFF_FF_FF));
         self

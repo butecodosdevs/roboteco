@@ -27,7 +27,6 @@ export class PanelSubcommand {
       .send({
         embeds: [
           new EmbedBuilder()
-            .setColor(0x5865f2)
             .setTitle(t(locale, 'tickets.panelMessage.title'))
             .setDescription(t(locale, 'tickets.panelMessage.description')),
         ],

@@ -12,7 +12,8 @@ import { Button, customId, type GuildButtonInteraction, inject } from '@/core';
 import { t, translator } from '@/i18n';
 import { type Report, ReportsService } from '../reports.service';
 
-const colors = { open: 0xe67e22, resolved: 0x2ecc71, dismissed: 0x95a5a6 } as const;
+// Shown next to the status word: embeds carry no color to tell the states apart.
+const statusEmojis = { open: '⏳', resolved: '✅', dismissed: '🚫' } as const;
 
 export function renderReport(
   guild: Guild,
@@ -20,7 +21,6 @@ export function renderReport(
 ): Pick<MessageCreateOptions, 'embeds' | 'components'> {
   const tr = translator(guild.preferredLocale);
   const embed = new EmbedBuilder()
-    .setColor(colors[report.status])
     .setTitle(tr('reports.embed.title', { id: report.id }))
     .addFields(
       {
@@ -38,14 +38,12 @@ export function renderReport(
       value: report.excerpt || tr('reports.embed.noContent'),
     });
   }
+  const status = `${statusEmojis[report.status]} ${tr(`reports.status.${report.status}`)}`;
   embed.addFields({
     name: tr('reports.embed.status'),
     value: report.handledBy
-      ? tr('reports.embed.handledBy', {
-          status: tr(`reports.status.${report.status}`),
-          moderator: `<@${report.handledBy}>`,
-        })
-      : tr(`reports.status.${report.status}`),
+      ? tr('reports.embed.handledBy', { status, moderator: `<@${report.handledBy}>` })
+      : status,
   });
 
   const buttons: ButtonBuilder[] = [];
