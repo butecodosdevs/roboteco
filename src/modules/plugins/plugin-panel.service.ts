@@ -10,11 +10,8 @@ import { PluginDeployService } from './plugin-deploy.service';
 import type { LoadedPlugin } from './plugin-engine.service';
 import { PluginEngineService } from './plugin-engine.service';
 import { PluginManifestService } from './plugin-manifest.service';
-import {
-  type PluginDefinitionEntry,
-  PluginRegistryService,
-  registryPath,
-} from './plugin-registry.service';
+import { type PluginEntry, PluginRegistryService, registryPath } from './plugin-registry.service';
+import { PluginStateService } from './plugin-state.service';
 
 export interface PanelCommand {
   /** Internal name, which is what the toggle writes. */
@@ -52,6 +49,13 @@ export interface PanelUsage {
   commands: { command: string; total: number }[];
 }
 
+/** What `deploy` reports back to the panel: how many commands went out, and where. */
+export interface PluginDeploy {
+  commands: number;
+  guild: string;
+  plugin: number | null;
+}
+
 /**
  * Read-mostly: the panel shows what is on disk and flips a plugin on and off. Installing, building,
  * deleting, and — since a granted permission is the security boundary — the permission list itself
@@ -62,6 +66,7 @@ export interface PanelUsage {
 @Injectable()
 export class PluginPanelService {
   private readonly registry = inject(PluginRegistryService);
+  private readonly state = inject(PluginStateService);
   private readonly engine = inject(PluginEngineService);
   private readonly manifests = inject(PluginManifestService);
   private readonly deployer = inject(PluginDeployService);
@@ -92,7 +97,7 @@ export class PluginPanelService {
   }
 
   private async describe(
-    definition: PluginDefinitionEntry,
+    definition: PluginEntry,
     used: Map<string, number>,
     locale?: string | null,
   ): Promise<PanelPlugin> {
@@ -159,20 +164,23 @@ export class PluginPanelService {
   /**
    * Enabling or disabling the plugin as a whole. Permission and host changes are refused here on
    * purpose: they live in the reviewed registry, and the panel has no route that writes them.
+   * Both directions publish, so "activated" and "in Discord" cannot drift apart.
    */
-  async update(id: string, changes: { enabled?: boolean }): Promise<string[]> {
+  async update(id: string, changes: { enabled?: boolean }): Promise<PluginDeploy> {
     const definitions = await this.registry.definitions();
-    if (!definitions.some((definition) => definition.id === id)) {
-      throw new Error(`not_in_registry: ${id}`);
-    }
-    const next = definitions.map((definition) =>
-      definition.id === id
-        ? { ...definition, enabled: changes.enabled ?? definition.enabled }
-        : definition,
-    );
-    await this.registry.save(next);
+    const current = definitions.find((definition) => definition.id === id);
+    if (!current) throw new Error(`not_in_registry: ${id}`);
+    const enabled = changes.enabled ?? current.enabled;
+    this.state.set(id, enabled);
     await this.registry.reload();
-    return this.toggles.disabled();
+    if (enabled && !this.registry.get(id)) {
+      // It did not load: a missing `.wasm`, a command name clash, a permission not granted. Leaving
+      // the flag set would make the card say "enabled" forever while nothing runs.
+      this.state.set(id, false);
+      throw new Error(`not_loaded: ${id}`);
+    }
+    // `id` only means something for a loaded plugin; turning one off deploys the whole set.
+    return this.deploy(enabled ? id : undefined);
   }
 
   async refresh(guildId?: string, locale?: string | null) {
@@ -184,7 +192,7 @@ export class PluginPanelService {
    * The same list `pnpm deploy-commands` sends. A deploy is a bulk PUT, so anything left out is
    * deleted from Discord. Turned-off commands stay in and answer that they are off.
    */
-  async deploy(id?: string): Promise<{ commands: number; guild: string; plugin: number | null }> {
+  async deploy(id?: string): Promise<PluginDeploy> {
     const body: RegisteredCommand[] = [...this.catalog.commands()];
     let plugin: number | null = null;
     for (const loaded of this.registry.all()) {

@@ -10,12 +10,12 @@ pnpm plugins:build              # writes plugins/dist/<id>.wasm from plugins/<id
 | Path | What it is |
 | --- | --- |
 | `plugins/dist/<id>.wasm` | The binary. Gitignored, so it is compiled on every machine. |
-| `plugins/registry.json` | One `{ id, wasm, enabled, permissions, allowedHosts? }` entry per plugin. |
+| `plugins/registry.json` | One `{ id, wasm, permissions, allowedHosts? }` entry per plugin. |
 
 ```json
 {
   "plugins": [
-    { "id": "hello", "wasm": "plugins/dist/hello.wasm", "enabled": true, "permissions": ["kv"] }
+    { "id": "hello", "wasm": "plugins/dist/hello.wasm", "permissions": ["kv"] }
   ]
 }
 ```
@@ -26,11 +26,12 @@ The `id` is the plugin name: lowercase letters, digits and hyphen, up to 32 char
 ## What the bot does
 
 1. Reads `registry.json` at boot.
-2. Loads the `.wasm` of every entry with `enabled: true`.
+2. Loads the `.wasm` of every entry the panel turned on. An entry nobody touched is **off**: the
+   registry says what is installed, and `panel/plugins.json` says what runs.
 3. Checks the permissions the WASM imports against the `permissions` list; whatever is missing is
    shown on the panel card.
-4. Publishes the commands to Discord (`pnpm deploy-commands`, or the **Publish to Discord** button in
-   the panel).
+4. Enabling a plugin in the panel publishes it, and so does `pnpm deploy-commands` on the command
+   line.
 
 If the WASM cannot be read, or its commands collide with a built-in or another plugin's, the plugin
 does not load and the card shows why. Everything else keeps working.
@@ -39,9 +40,8 @@ does not load and the card shows why. Everything else keeps working.
 
 | Action | Where |
 | --- | --- |
-| Enable or disable a plugin | Panel |
+| Enable or disable a plugin, which publishes it | Panel |
 | Turn a single command on or off | Panel |
-| Publish commands to Discord | Panel |
 | Install, build, remove a plugin | Repository |
 | Grant a permission or an allowed host | Repository |
 

@@ -11,7 +11,7 @@ at `roboteco.giomartins.dev`.
 | `Deployment/postgres` | the bot's database. PVC `postgres-data` |
 | `Deployment/garage` | the bot's S3 object storage. PVC `garage-data` |
 | `Deployment/valkey` | the bot's cache (plugin KV, counters). No PVC |
-| `PVC/roboteco-panel` | `panel/settings.json` and `panel/commands.json` |
+| `PVC/roboteco-panel` | `panel/settings.json`, `panel/commands.json` and `panel/plugins.json` |
 | `CronJob/pg-backup` | daily database dump to the Garage bucket |
 | `Service/roboteco` `:3000` | the Ingress backend |
 | `Ingress/ing-roboteco` | `roboteco.giomartins.dev` → `roboteco:3000` |
@@ -162,12 +162,15 @@ curl -s https://roboteco.giomartins.dev/health
 | --- | --- | --- |
 | `panel/settings.json` | PVC `roboteco-panel` | redeploy (it is a volume) |
 | `panel/commands.json` | PVC `roboteco-panel` | redeploy |
+| `panel/plugins.json` | PVC `roboteco-panel` | redeploy |
 | `plugins/registry.json` | container filesystem | process restart, **not** a redeploy |
 
 `plugins/registry.json` is deliberately not a volume: the one in git is the source
-of truth for which plugin is installed, and a volume would hide the new version on
-every deploy. Enabling/disabling a plugin is reversible — the deploy brings the
-registry back.
+of truth for which plugin is installed and what it may do, and a volume would hide
+the new version on every deploy. Whether a plugin *runs* is the operator's decision,
+so it is not in that file — it is `panel/plugins.json`, on the volume, and a plugin
+nobody turned on is off. A plugin that arrives with a deploy arrives stopped, and
+enabling it in the panel is what publishes its commands to Discord.
 
 The email allowlist lives in **both** places: in the Secret (`PANEL_ALLOWED_EMAILS`,
 the initial state) and in `panel/settings.json` (what the panel saves). The file
@@ -183,18 +186,20 @@ override an existing file.
 `plugins/dist` in the runtime layer. Nothing has to be committed for a plugin to
 reach the cluster: the source under `plugins/` is the whole input.
 
-`plugins/registry.json` is what decides whether a built module is loaded. An entry
-whose `wasm` path is missing from the image shows up in the panel as "did not
-load: ENOENT" and registers no command; a registry with `{"plugins": []}` loads
-nothing at all, which is also what the bot logs (`No plugins installed`).
+`plugins/registry.json` is what decides what is installed and what it may do. An
+entry whose `wasm` path is missing from the image shows up in the panel as "did not
+load: ENOENT" and registers no command. `enabled` is not in that file: it lives in
+`panel/plugins.json`, and an entry nobody turned on is off — which is what the bot
+logs (`No plugins installed in the registry` is the empty-registry case; a loaded
+plugin logs `Plugin loaded`).
 
 Installing a plugin from the panel is not supported by design: granting a plugin
 permissions is a reviewed diff in `registry.json`, not a runtime action.
 
-A plugin command only appears in Discord after
-`node --enable-source-maps dist/deploy-commands.js` runs: the manifest is read
-from the `.wasm` at that moment, and the plugin commands are part of the bulk
-`PUT` that replaces the whole command set.
+A plugin command only appears in Discord after a publish: either the panel's Enable
+button, or `node --enable-source-maps dist/deploy-commands.js`. The manifest is read
+from the `.wasm` at that moment, and the plugin commands are part of the bulk `PUT`
+that replaces the whole command set.
 
 ### Restart from the panel
 
