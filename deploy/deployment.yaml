@@ -93,7 +93,7 @@ spec:
         runAsNonRoot: true
       initContainers:
         - name: migrate
-          image: registry.giomartins.dev:5000/roboteco@sha256:d160bec3e809bf32de053a865cc1102a27c876530d3d5bd9fd04b7079ebeb0f2
+          image: registry.giomartins.dev:5000/roboteco@sha256:b3bd2ffa40ddb3f0910c45829bbdcdb519d55a936845cfe7f78af79d5aeb7c33
           imagePullPolicy: IfNotPresent
           command: ["node", "--enable-source-maps", "dist/db/migrate.js"]
           envFrom:
@@ -122,7 +122,7 @@ spec:
           # `@sha256:` and swaps in the digest of the matching build. `:latest`
           # would let the pod pick a different image on each pull and the
           # manifest would not say what runs.
-          image: registry.giomartins.dev:5000/roboteco@sha256:d160bec3e809bf32de053a865cc1102a27c876530d3d5bd9fd04b7079ebeb0f2
+          image: registry.giomartins.dev:5000/roboteco@sha256:b3bd2ffa40ddb3f0910c45829bbdcdb519d55a936845cfe7f78af79d5aeb7c33
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
