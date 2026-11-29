@@ -202,10 +202,15 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
         logger.info(result, result.published ? 'Commands published' : 'Commands unchanged');
         // A publish hands back the ids; an unchanged list needs one read for command mentions.
         if (result.published) return;
-        const registered = config.guildId
-          ? await ready.application.commands.fetch({ guildId: config.guildId })
-          : await ready.application.commands.fetch();
-        rememberCommandIds([...registered.values()]);
+        const registered = await (config.guildId
+          ? ready.application.commands.fetch({ guildId: config.guildId })
+          : ready.application.commands.fetch()
+        ).catch((error) => {
+          // Mentions fall back to typed names; the list itself is fine.
+          reportError(error, {}, 'Fetching command ids failed');
+          return null;
+        });
+        if (registered) rememberCommandIds([...registered.values()]);
       })
       .catch((error) => reportError(error, {}, 'Command sync failed'));
     logger.info(

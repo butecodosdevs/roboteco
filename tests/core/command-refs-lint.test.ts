@@ -71,3 +71,31 @@ test('only string literals are scanned, so comments and regexes cannot trip it',
     .map((literal) => literal.line);
   assert.deepEqual(flagged, [4, 5]);
 });
+
+test('a placeholder must name a command that runs, exactly', () => {
+  assert.equal(findProblems('See {/moderation log}.', paths).length, 1, 'a group is not clickable');
+  assert.equal(
+    findProblems('See {/moderation}.', paths).length,
+    1,
+    'nor a command with subcommands',
+  );
+  assert.equal(findProblems('See {/tag add }.', paths).length, 1, 'a trailing space breaks it');
+});
+
+test('a route that starts with a command word is not a command reference', () => {
+  assert.deepEqual(findProblems("fetch('/tag/add')", paths), []);
+});
+
+test('escapes, regexes after keywords and nested templates do not hide a typed name', () => {
+  const source = [
+    "const a = 'Line one.\\n/tag add';",
+    "function f(s) { return /'/.test(s); }",
+    "const b = 'Use /tag add';",
+    'const c = `outer ${`inner ${1}`} /tag add`;',
+    "const d = 'after the nesting, /tag add';",
+  ].join('\n');
+  const flagged = stringLiterals(source)
+    .filter((literal) => findProblems(literal.text, paths).length > 0)
+    .map((literal) => literal.line);
+  assert.deepEqual(flagged, [1, 3, 4, 5]);
+});

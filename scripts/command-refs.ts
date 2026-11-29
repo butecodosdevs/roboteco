@@ -34,14 +34,16 @@ export function commandPaths(commands: readonly CommandNode[], locales: string[]
   const walk = (node: CommandNode, typed: string[][], canonical: string[]) => {
     const here = typed.map((path, i) => [...path, nameIn(node, locales[i] ?? '')]);
     const en = [...canonical, node.name];
-    paths.canonical.add(en.join(' '));
+    const children = (node.options ?? []).filter(
+      (option) => option.type === subcommand || option.type === group,
+    );
+    // Only a command that runs is clickable: `{/moderation log}` would render as raw text.
+    if (children.length === 0) paths.canonical.add(en.join(' '));
     for (const path of [[...canonical, node.name], ...here]) {
       paths.typed.set(path.join(' '), en.join(' '));
       if (path.length === 1 && path[0]) paths.roots.add(path[0]);
     }
-    for (const option of node.options ?? []) {
-      if (option.type === subcommand || option.type === group) walk(option, here, en);
-    }
+    for (const option of children) walk(option, here, en);
   };
   for (const command of commands)
     walk(
@@ -52,68 +54,139 @@ export function commandPaths(commands: readonly CommandNode[], locales: string[]
   return paths;
 }
 
+// After these words a `/` starts a regex literal; after any other word it divides.
+const regexKeywords = new Set([
+  'return',
+  'typeof',
+  'case',
+  'do',
+  'else',
+  'in',
+  'of',
+  'new',
+  'delete',
+  'void',
+  'throw',
+  'instanceof',
+  'yield',
+  'await',
+]);
+const escapes: Record<string, string> = { n: '\n', t: '\t', r: '\r' };
+
 export function stringLiterals(source: string): { text: string; line: number }[] {
   const found: { text: string; line: number }[] = [];
   let line = 1;
   let i = 0;
-  // A `/` after one of these (or at the start) opens a regex literal rather than dividing.
-  let regexAllowed = true;
-  while (i < source.length) {
-    const c = source[i] as string;
-    const next = source[i + 1];
-    if (c === '\n') {
-      line++;
-      i++;
-      continue;
+
+  const escaped = () => {
+    const c = source[i + 1] ?? '';
+    i += 2;
+    if (c === '\n') line++;
+    return escapes[c] ?? c;
+  };
+
+  const quoted = (quote: string) => {
+    const start = line;
+    let text = '';
+    for (i++; i < source.length && source[i] !== quote && source[i] !== '\n'; ) {
+      if (source[i] === '\\') text += escaped();
+      else text += source[i++];
     }
-    if (c === '/' && next === '/') {
-      while (i < source.length && source[i] !== '\n') i++;
-      continue;
-    }
-    if (c === '/' && next === '*') {
-      const end = source.indexOf('*/', i + 2);
-      const stop = end === -1 ? source.length : end + 2;
-      for (; i < stop; i++) if (source[i] === '\n') line++;
-      continue;
-    }
-    if (c === '/' && regexAllowed) {
-      let inClass = false;
-      for (i++; i < source.length && source[i] !== '\n'; i++) {
-        const r = source[i];
-        if (r === '\\') i++;
-        else if (r === '[') inClass = true;
-        else if (r === ']') inClass = false;
-        else if (r === '/' && !inClass) break;
+    if (source[i] === quote) i++;
+    found.push({ text, line: start });
+  };
+
+  const template = () => {
+    const start = line;
+    let text = '';
+    for (i++; i < source.length && source[i] !== '`'; ) {
+      const c = source[i] as string;
+      if (c === '\\') text += escaped();
+      else if (c === '$' && source[i + 1] === '{') {
+        i += 2;
+        code(true);
+        // The value is unknown: a letter keeps it from reading as the start of a `/command`.
+        text += 'x';
+      } else {
+        if (c === '\n') line++;
+        text += c;
+        i++;
       }
-      i++;
-      regexAllowed = false;
-      continue;
     }
-    if (c === "'" || c === '"' || c === '`') {
-      const start = line;
-      let text = '';
-      for (i++; i < source.length && source[i] !== c; i++) {
-        if (source[i] === '\\') {
-          text += source[i + 1] ?? '';
-          i++;
-          continue;
-        }
-        if (source[i] === '\n') line++;
-        text += source[i];
-      }
-      i++;
-      found.push({ text, line: start });
-      regexAllowed = false;
-      continue;
-    }
-    if (!/\s/.test(c)) regexAllowed = /[(,=:[!&|?{};+\-*%<>~^]/.test(c);
     i++;
-  }
+    found.push({ text, line: start });
+  };
+
+  const regex = () => {
+    let inClass = false;
+    for (i++; i < source.length && source[i] !== '\n'; i++) {
+      const r = source[i];
+      if (r === '\\') i++;
+      else if (r === '[') inClass = true;
+      else if (r === ']') inClass = false;
+      else if (r === '/' && !inClass) break;
+    }
+    i++;
+    while (i < source.length && /[a-z]/.test(source[i] as string)) i++;
+  };
+
+  /** Code until the end, or until the `}` closing a template's `${`. */
+  const code = (insideTemplate: boolean) => {
+    let depth = 0;
+    let regexAllowed = true;
+    let word = '';
+    while (i < source.length) {
+      const c = source[i] as string;
+      const next = source[i + 1];
+      if (/[\p{L}\d_$]/u.test(c)) {
+        word += c;
+        i++;
+        continue;
+      }
+      if (word) {
+        regexAllowed = regexKeywords.has(word);
+        word = '';
+      }
+      if (c === '\n') {
+        line++;
+        i++;
+      } else if (c === '/' && next === '/') {
+        while (i < source.length && source[i] !== '\n') i++;
+      } else if (c === '/' && next === '*') {
+        const end = source.indexOf('*/', i + 2);
+        const stop = end === -1 ? source.length : end + 2;
+        for (; i < stop; i++) if (source[i] === '\n') line++;
+      } else if (c === '/' && regexAllowed) {
+        regex();
+        regexAllowed = false;
+      } else if (c === "'" || c === '"') {
+        quoted(c);
+        regexAllowed = false;
+      } else if (c === '`') {
+        template();
+        regexAllowed = false;
+      } else {
+        if (c === '{') depth++;
+        if (c === '}') {
+          if (depth === 0 && insideTemplate) {
+            i++;
+            return;
+          }
+          depth--;
+        }
+        if (!/\s/.test(c)) regexAllowed = /[(,=:[!&|?{};+\-*%<>~^]/.test(c);
+        i++;
+      }
+    }
+  };
+
+  code(false);
   return found;
 }
 
 /** `/name` typed out, where `name` is a command in any locale; `{/path}` is the allowed form. */
-const typedReference = /(?<![\p{L}\d_:/.{-])\/([\p{L}\d_-]+)((?: [\p{L}\d_-]+){0,2})/gu;
+const typedReference =
+  /(?<![\p{L}\d_:/.{-])\/([\p{L}\d_-]+)(?![\p{L}\d_/-])((?: [\p{L}\d_-]+){0,2})/gu;
 const placeholder = /\{\/([^}]*)\}/g;
 
 export function findProblems(text: string, paths: CommandPaths): string[] {
@@ -138,9 +211,11 @@ export function findProblems(text: string, paths: CommandPaths): string[] {
     );
   }
   for (const match of text.matchAll(placeholder)) {
-    const path = (match[1] ?? '').trim();
+    const path = match[1] ?? '';
     if (!paths.canonical.has(path)) {
-      problems.push(`{/${path}} is not a command. Use the en-US path, e.g. {/antiraid unlock}.`);
+      problems.push(
+        `{/${path}} is not a command that runs. Use the full en-US path, e.g. {/antiraid unlock}.`,
+      );
     }
   }
   return problems;

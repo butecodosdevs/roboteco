@@ -17,7 +17,9 @@ export function registerCommandTree(commands: readonly CommandNode[]): void {
 }
 
 export function rememberCommandIds(registered: readonly PublishedCommand[]): void {
-  ids = new Map(registered.map(({ name, id }) => [name, id]));
+  // Context menus may share a slash command's name, and only slash commands are mentionable.
+  const slash = registered.filter((command) => (command.type ?? 1) === 1);
+  ids = new Map(slash.map(({ name, id }) => [name, id]));
 }
 
 const nested = (node: CommandNode, name: string) =>
