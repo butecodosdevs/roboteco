@@ -29,6 +29,10 @@ export const automodPtBR: Messages['automod'] = {
     spam: 'roboteco: spam',
   },
   blockMessage: 'Esta mensagem foi bloqueada pelas regras do servidor.',
+  audit: {
+    created: 'Criada com {command}',
+    removed: 'Removida com {command}',
+  },
   replies: {
     created:
       'A regra **{name}** está ativa. Os alertas vão para o canal de log de moderação quando houver um.',

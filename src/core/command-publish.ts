@@ -3,6 +3,7 @@ import { REST, type RESTPostAPIApplicationCommandsJSONBody, Routes } from 'disco
 import { eq } from 'drizzle-orm';
 import { config } from '@/config';
 import { db, schema } from '@/db';
+import { rememberCommandIds } from './command-mention';
 import type { PublishedCommand, ResolvedApp } from './module';
 
 export interface PublishResult {
@@ -91,6 +92,7 @@ export async function publishCommands(
     ? Routes.applicationGuildCommands(config.clientId, guildId)
     : Routes.applicationCommands(config.clientId);
   const registered = (await rest.put(route, { body })) as PublishedCommand[];
+  rememberCommandIds(registered);
   for (const { instance } of app.modules) {
     await instance.onCommandsPublished?.(registered, guildId);
   }

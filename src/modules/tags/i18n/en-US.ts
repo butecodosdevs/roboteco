@@ -14,7 +14,7 @@ export const tagsEnUS = {
     notFound: 'No tag named **{name}**.',
     deleted: 'Deleted tag **{name}**.',
     notAllowed: 'Only the author or members with Manage Messages can delete **{name}**.',
-    empty: 'No tags yet. Create one with /tag add.',
+    empty: 'No tags yet. Create one with {/tag add}.',
     listTitle: 'Tags ({count})',
   },
 } as const;

@@ -24,6 +24,11 @@ export const automodEnUS = {
     spam: 'roboteco: spam',
   },
   blockMessage: 'This message was blocked by the server rules.',
+  // Audit-log reasons: plain text there, so the command is typed out in the server's language.
+  audit: {
+    created: 'Created with {command}',
+    removed: 'Removed with {command}',
+  },
   replies: {
     created: 'Rule **{name}** is active. Alerts go to the moderation log channel when one is set.',
     exists: 'That rule already exists. Remove it first to change it.',

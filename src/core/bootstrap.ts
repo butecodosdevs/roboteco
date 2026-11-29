@@ -1,8 +1,10 @@
 import { Client, Events, type GatewayIntentBits, type Interaction, MessageFlags } from 'discord.js';
 import { cache, closeCache } from '@/cache';
+import { config } from '@/config';
 import { closeDb } from '@/db';
-import { t } from '@/i18n';
+import { setCommandRenderer, t } from '@/i18n';
 import { flushErrors, logger, reportError } from '@/logger';
+import { commandMention, registerCommandTree, rememberCommandIds } from './command-mention';
 import { publishCommands } from './command-publish';
 import { isDelegatedComponent, kindOf, parseCustomId } from './component';
 import { contextMenuKey } from './context-menu';
@@ -142,6 +144,8 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
   const app = resolveApp(root);
   registerModules(app.modules);
   registerCommandNames([...app.commands.keys(), ...app.contextMenus.map((m) => m.name)]);
+  registerCommandTree(app.commands.map((command) => command.toJSON()));
+  setCommandRenderer(commandMention);
   // Handed straight to the panel, which is the only reader: keeping a copy here would be the
   // module-level state the structure rules forbid.
   panelGateway()?.describe({
@@ -194,9 +198,15 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
     jobs.start(ready);
     // After onReady, so plugins the panel turned on are loaded and part of the list.
     await publishCommands(app, { onlyIfChanged: true })
-      .then((result) =>
-        logger.info(result, result.published ? 'Commands published' : 'Commands unchanged'),
-      )
+      .then(async (result) => {
+        logger.info(result, result.published ? 'Commands published' : 'Commands unchanged');
+        // A publish hands back the ids; an unchanged list needs one read for command mentions.
+        if (result.published) return;
+        const registered = config.guildId
+          ? await ready.application.commands.fetch({ guildId: config.guildId })
+          : await ready.application.commands.fetch();
+        rememberCommandIds([...registered.values()]);
+      })
       .catch((error) => reportError(error, {}, 'Command sync failed'));
     logger.info(
       { user: ready.user.tag, modules: app.modules.length, guilds: ready.guilds.cache.size },

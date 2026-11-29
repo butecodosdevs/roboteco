@@ -19,7 +19,7 @@ export const welcomeEnUS = {
     roleCleared: 'New members will not get a role.',
     unassignable:
       "I can't assign {role}: it is managed by an integration or is not below my highest role.",
-    notConfigured: 'Set a welcome channel first with /welcome channel.',
+    notConfigured: 'Set a welcome channel first with {/welcome channel}.',
     testSent: 'Preview posted in {channel}.',
     intentDisabled:
       'Note: the bot is running without the Server Members intent, so it will not see new members until the bot owner enables it.',

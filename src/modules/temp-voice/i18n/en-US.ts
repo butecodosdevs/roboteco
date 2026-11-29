@@ -36,13 +36,13 @@ export const tempVoiceEnUS = {
   },
   channelName: "{user}'s channel",
   welcome:
-    '{user}, this channel is yours and you are its admin: edit it (name, member limit, permissions), right-click people to disconnect, move, mute or deafen them, and manage this chat. Shortcuts: `/voice name`, `/voice limit`, `/voice kick`, `/voice invite`, `/voice lock`, `/voice unlock`, `/voice transfer`.',
+    '{user}, this channel is yours and you are its admin: edit it (name, member limit, permissions), right-click people to disconnect, move, mute or deafen them, and manage this chat. Shortcuts: {/voice name}, {/voice limit}, {/voice kick}, {/voice invite}, {/voice lock}, {/voice unlock}, {/voice transfer}.',
   invited: '{owner} invited you to {channel}.',
   replies: {
     hubSet: 'Joining {channel} now creates a temporary voice channel.',
     hubRemoved: '{channel} no longer creates channels.',
     notHub: '{channel} is not a hub.',
-    noHubs: 'No hubs yet. Create one with /tempvoice setup.',
+    noHubs: 'No hubs yet. Create one with {/tempvoice setup}.',
     hubsTitle: 'Join-to-create hubs',
     hubLine: '{channel} · limit {limit} · empty {empty} min · idle {idle} min',
     categoryRule: 'Channels are created in **{category}**, and their creator administers them.',
