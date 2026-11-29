@@ -355,7 +355,7 @@ src/
   i18n/                 translation helpers and combined locales
   lib/                  durations, safe URL fetching, WASM inspection
 drizzle/                SQL migrations
-plugins/                WASM plugin SDKs, the hello-rust example, the test fixture, registry.json
+plugins/                WASM plugin SDKs, the hello-rust plugin, the test fixtures, registry.json
 scripts/                build, structure lint, storage init, backups
 docs/                   concept guides and worked examples
 ```

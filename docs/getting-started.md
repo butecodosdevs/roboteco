@@ -37,7 +37,7 @@ Copy `.env.example` to `.env`. `src/config.ts` validates these at startup:
 | `PANEL_ALLOWED_EMAILS` | no | comma-separated, case-insensitive Discord account emails allowed in; also editable from the panel, where changes apply without a restart |
 | `DISCORD_CLIENT_SECRET` | no | OAuth2 client secret from the Discord Developer Portal; reuses `DISCORD_CLIENT_ID`, redirect URI is `${PANEL_URL}/api/auth/callback/discord` |
 | `GUILD_DATA_RETENTION_DAYS` | no | days to keep a server's data after the bot leaves (default 30) |
-| `PLUGIN_REGISTRY` | no | plugin registry to load (default `plugins/registry.json`, empty; `plugins/registry.example.json` loads the `hello-rust` example) |
+| `PLUGIN_REGISTRY` | no | plugin registry to load (default `plugins/registry.json`, which loads `hello`; `plugins/registry.example.json` is the same example for local runs) |
 | `DISCORD_GUILD_ID` | no | your test server ID. When set, `deploy-commands` registers commands on that server instantly instead of globally |
 | `DATABASE_URL` | yes | `postgres://roboteco:roboteco@localhost:5432/roboteco` |
 | `VALKEY_URL` | no | `redis://localhost:6379` (default) |
