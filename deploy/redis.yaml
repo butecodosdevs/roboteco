@@ -1,28 +1,28 @@
-# valkey — o cache do bot (sessões de plugin, contadores de drop, KV).
+# valkey — the bot's cache (plugin sessions, drop counters, KV).
 #
-# ## Por que mora aqui, e não em `persistence`
+# ## Why it lives here and not in `persistence`
 #
-# É cache, não estado: o `compose.prod.yaml` roda `--save "" --appendonly no`, e
-# nada no código depende de uma chave sobreviver a um restart. Um namespace de
-# persistência é para o que precisa ser restaurado de um backup.
+# It is cache, not state: `compose.prod.yaml` runs `--save "" --appendonly no`,
+# and nothing in the code depends on a key surviving a restart. A persistence
+# namespace is for what has to be restored from a backup.
 #
-# ## Por que SEM senha
+# ## Why NO password
 #
-# ClusterIP puro, dentro de um namespace que só tem este app. A senha exigiria um
-# Secret a mais e um script de bootstrap por namespace para guardar dado que se
-# reconstrói sozinho. `ponytail:` teto conhecido — se algum dia este cache
-# guardar algo com dono (sessão de usuário, fila), a senha entra junto com o
-# `VALKEY_URL` no Secret.
+# Plain ClusterIP, inside a namespace that holds only this app. A password would
+# need one more Secret and a per-namespace bootstrap script to guard data that
+# rebuilds itself. `ponytail:` known ceiling — if this cache ever holds something
+# with an owner (user session, queue), the password comes in together with
+# `VALKEY_URL` in the Secret.
 #
 # ## `--maxmemory-policy allkeys-lru`
 #
-# Despejar a chave mais velha é o comportamento certo para cache. `noeviction`
-# faria escrita falhar quando estoura, e um erro de cache não deve virar erro de
-# comando no Discord.
+# Evicting the oldest key is the right behaviour for a cache. `noeviction` would
+# make writes fail when it overflows, and a cache error must not become a Discord
+# command error.
 #
-# ## Sem PVC, pelo mesmo motivo do `--save ""`
+# ## No PVC, for the same reason as `--save ""`
 #
-# Um volume para guardar o que expira é um volume para restaurar sem motivo.
+# A volume to keep what expires is a volume to restore for no reason.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -50,9 +50,9 @@ spec:
           type: RuntimeDefault
       containers:
         - name: valkey
-          # Mesma versão do compose (`valkey/valkey:9.2.1-alpine`), fixada por
-          # tag porque é imagem pública: o `bump-digest.sh` só reescreve o que
-          # aponta para o registry interno.
+          # Same version as the compose file (`valkey/valkey:9.2.1-alpine`),
+          # pinned by tag because it is a public image: `bump-digest.sh` only
+          # rewrites what points at the internal registry.
           image: valkey/valkey:9.2.1-alpine
           args:
             - valkey-server

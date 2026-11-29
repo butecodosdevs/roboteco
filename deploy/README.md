@@ -1,195 +1,197 @@
-# roboteco no cluster
+# roboteco in the cluster
 
-O bot do Discord da comunidade (`butecodosdevs/roboteco`) e o painel web de
-administração, em `roboteco.giomartins.dev`.
+The community's Discord bot (`butecodosdevs/roboteco`) and its web admin panel,
+at `roboteco.giomartins.dev`.
 
-## O que roda aqui
+## What runs here
 
-| Objeto | O que é |
+| Object | What it is |
 | --- | --- |
-| `Deployment/roboteco` | o bot + o servidor HTTP do painel (um processo, um pod) |
-| `Deployment/postgres` | o banco do bot. PVC `postgres-data` |
-| `Deployment/garage` | object storage S3 do bot. PVC `garage-data` |
-| `Deployment/valkey` | cache do bot (KV de plugin, contadores). Sem PVC |
-| `PVC/roboteco-panel` | `panel/settings.json` e `panel/commands.json` |
-| `CronJob/pg-backup` | dump diário do banco para o bucket do Garage |
-| `Service/roboteco` `:3000` | backend do Ingress |
+| `Deployment/roboteco` | the bot plus the panel's HTTP server (one process, one pod) |
+| `Deployment/postgres` | the bot's database. PVC `postgres-data` |
+| `Deployment/garage` | the bot's S3 object storage. PVC `garage-data` |
+| `Deployment/valkey` | the bot's cache (plugin KV, counters). No PVC |
+| `PVC/roboteco-panel` | `panel/settings.json` and `panel/commands.json` |
+| `CronJob/pg-backup` | daily database dump to the Garage bucket |
+| `Service/roboteco` `:3000` | the Ingress backend |
 | `Ingress/ing-roboteco` | `roboteco.giomartins.dev` → `roboteco:3000` |
 
-O namespace é o ambiente **inteiro** do bot: nada é compartilhado com
-`persistence/`. Criar ou destruir o `roboteco` não toca em nenhum outro app, e
-um `DROP DATABASE` de outro serviço não alcança o bot.
+The namespace is the bot's **whole** environment: nothing is shared with
+`persistence/`. Creating or destroying `roboteco` touches no other app, and
+another service's `DROP DATABASE` does not reach the bot.
 
-O preço é RAM: `postgres` pede 256Mi e `garage` 128Mi. Num nó com quatro núcleos
-e 24Gi, é troca barata por isolamento de verdade.
+The price is RAM: `postgres` asks for 256Mi and `garage` 128Mi. On a node with
+four cores and 24Gi, that is a cheap trade for real isolation.
 
-O banco nasce vazio e o schema vem do `initContainer` de migração; o bucket
-`roboteco` nasce do `--single-node` do Garage, com a chave S3 que já está no
-Secret `roboteco`.
+The database starts empty and the schema comes from the migration
+`initContainer`; the `roboteco` bucket comes from Garage's `--single-node`, with
+the S3 key already in the `roboteco` Secret.
 
-## Primeira subida, em ordem
+## First bring-up, in order
 
-### 1. Namespace e credencial do registry (no host)
+### 1. Namespace and registry credential (on the host)
 
 ```bash
 sudo bash k8s/bootstrap/namespaces.sh
 ```
 
-O `roboteco` já está na lista. Sem o `imagePullSecret` o pod fica em
-`ImagePullBackOff` e o ArgoCD mostra `Synced`/`Progressing` — o Secret é
-bootstrap manual porque contém credencial.
+`roboteco` is already on the list. Without the `imagePullSecret` the pod sits in
+`ImagePullBackOff` and ArgoCD shows `Synced`/`Progressing` — the Secret is manual
+bootstrap because it holds a credential.
 
-### 2. Banco, bucket e Secret do bot (no host, com o `.env` do bot à mão)
+### 2. Database, bucket and the bot's Secret (on the host, with the bot's `.env` at hand)
 
 ```bash
-sudo bash k8s/bootstrap/roboteco-secret.sh --env /caminho/para/o/.env
+sudo bash k8s/bootstrap/roboteco-secret.sh --env /path/to/.env
 ```
 
-Cria os três Secrets do namespace (`postgres`, `garage`, `roboteco`). Lê do
-`.env`: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
-`PANEL_ALLOWED_EMAILS`. Gera no primeiro run: `POSTGRES_PASSWORD`, a chave S3,
-`GARAGE_RPC_SECRET`, `PANEL_SECRET` (se o `.env` não trouxer um) e
-`PANEL_TOKEN`. Rodar de novo **reaproveita** as senhas que já estão nos
-Secrets — girar `POSTGRES_PASSWORD` com o PVC populado não muda a senha real do
-banco e quebraria o `DATABASE_URL`.
+Creates the namespace's three Secrets (`postgres`, `garage`, `roboteco`). It reads
+from `.env`: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
+`PANEL_ALLOWED_EMAILS`. On the first run it generates: `POSTGRES_PASSWORD`, the S3
+key, `GARAGE_RPC_SECRET`, `PANEL_SECRET` (if `.env` does not bring one) and
+`PANEL_TOKEN`. Running it again **reuses** the passwords already in the Secrets —
+rotating `POSTGRES_PASSWORD` with a populated PVC does not change the database's
+real password and would break `DATABASE_URL`.
 
-O login do painel usa o **mesmo app** do bot no Discord Developer Portal: além
-de `DISCORD_CLIENT_SECRET` (aba OAuth2), registre
-`https://roboteco.giomartins.dev/api/auth/callback/discord` como redirect. Sem
-isso o Discord recusa o retorno com `invalid_redirect_uri`.
+The panel login uses the **same app** as the bot in the Discord Developer Portal:
+besides `DISCORD_CLIENT_SECRET` (OAuth2 tab), register
+`https://roboteco.giomartins.dev/api/auth/callback/discord` as a redirect. Without
+that Discord refuses the return with `invalid_redirect_uri`.
 
-O script é idempotente. Depois de rodar:
+The script is idempotent. After running it:
 
 ```bash
 sudo k3s kubectl -n roboteco rollout restart deploy/roboteco
 ```
 
-### 3. DNS e Access (Terraform, manual)
+### 3. DNS and Access (Terraform, manual)
 
-`roboteco.giomartins.dev` está em `locals.tf` (`services`) e em
-`excluded_hostnames` (`variables.tf`). O registro só existe depois de um apply:
+`roboteco.giomartins.dev` is in `locals.tf` (`services`) and in
+`excluded_hostnames` (`variables.tf`). The record only exists after an apply:
 
 ```bash
 gh workflow run tf-ci-cd.yml -f apply_plan=sim
 ```
 
-Sem o apply o Ingress não recebe tráfego — o registro não resolve. O host fica
-fora do Cloudflare Access de propósito: o painel tem login próprio (Discord), e
-dois redirects em sequência não fecham.
+Without the apply the Ingress receives no traffic — the record does not resolve.
+The host stays out of Cloudflare Access on purpose: the panel has its own login
+(Discord), and two redirects in a row do not close.
 
-### 4. Imagem
+### 4. Image
 
-O pipeline inteiro vive neste repositório:
+The whole pipeline lives in this repository:
 
-| Workflow | Onde roda | O que faz |
+| Workflow | Where it runs | What it does |
 | --- | --- | --- |
-| `ci.yml` | `ubuntu-latest` | typecheck, lint, migração num banco novo, `panel:check` |
-| `image.yml` | `vps-arm64` | build arm64, push, commit do digest em `deploy/` |
+| `ci.yml` | `ubuntu-latest` | typecheck, lint, migration on a fresh database, `panel:check` |
+| `image.yml` | `vps-arm64` | arm64 build, push, digest commit in `deploy/` |
 
-A divisão não é preferência. `ci.yml` roda em runner do GitHub porque este repo
-é público e recebe PR de fork: código de estranho nunca deve rodar num pod que
-tem a credencial do registry montada. `image.yml` roda no `vps-arm64` porque o
-registry é `registry.support.svc.cluster.local:5000` — HTTP puro, sem DNS
-público, só alcançável de dentro do cluster. Nenhum runner do GitHub empurraria
-imagem para lá.
+The split is not a preference. `ci.yml` runs on a GitHub runner because this repo
+is public and takes fork PRs: a stranger's code must never run in a pod that has
+the registry credential mounted. `image.yml` runs on `vps-arm64` because the
+registry is `registry.support.svc.cluster.local:5000` — plain HTTP, no public DNS,
+reachable only from inside the cluster. No GitHub runner would push an image
+there.
 
-O deploy é um commit: `image.yml` roda `scripts/bump-digest.sh`, commita o
-digest em `deploy/deployment.yaml` e empurra com a deploy key `DEPLOY_KEY`
-(escrita só neste repositório; sem PAT de conta) e chama o webhook do ArgoCD
-para ele reler o git na hora. O ArgoCD aplica.
+The deploy is a commit: `image.yml` runs `scripts/bump-digest.sh`, commits the
+digest into `deploy/deployment.yaml` and pushes it with the `DEPLOY_KEY` deploy key
+(write on this repository only; no account PAT), then calls the ArgoCD webhook so
+it re-reads git right away. ArgoCD applies.
 
-A deploy key existe porque `main` exige 1 aprovação: o GitHub recusa o
-`Integration` do próprio Actions como bypass do ruleset
-(`must be part of the ruleset source or owner organization`), mas aceita um
-`DeployKey`. Um bump de digest não tem o que revisar — é o hash de uma imagem
-que os testes já aprovaram.
+The deploy key exists because `main` requires 1 approval: GitHub refuses the
+Actions `Integration` as a ruleset bypass
+(`must be part of the ruleset source or owner organization`), but accepts a
+`DeployKey`. A digest bump has nothing to review — it is the hash of an image the
+tests already approved.
 
-**O commit do digest não dispara outro build.** Ele vai para `main` com
-`[skip ci]` na mensagem, e `ci.yml` também ignora `deploy/**` e
-`kustomization.yaml` no gatilho de push. Sem os dois, o ciclo seria: commit →
-`ci` → `image` → build → digest novo → commit.
+**The digest commit does not trigger another build.** It lands on `main` with
+`[skip ci]` in the message, and `ci.yml` also ignores `deploy/**` and
+`kustomization.yaml` on the push trigger. Without both, the cycle would be:
+commit → `ci` → `image` → build → new digest → commit.
 
-Disparar à mão:
+Trigger it by hand:
 
 ```bash
 gh workflow run image.yml -R butecodosdevs/roboteco
 ```
 
-**A primeira subida de um app novo tem uma corrida**: o manifesto nasce com um
-digest que ainda não existe no registry, e até o primeiro build terminar o pod
-fica em `ImagePullBackOff`. É esperado — `bump-digest.sh` troca a linha e o sync
-seguinte sobe o pod.
+**A new app's first boot has a race**: the manifest is born with a digest that
+does not exist in the registry yet, and until the first build finishes the pod
+sits in `ImagePullBackOff`. It is expected — `bump-digest.sh` swaps the line and
+the next sync brings the pod up.
 
-### 5. Comandos do Discord
+### 5. Discord commands
 
-O bot **não** registra slash commands sozinho no boot: o registro é um comando
-separado, porque ele substitui o conjunto inteiro do escopo e rodar isso a cada
-restart seria um POST no Discord por deploy.
+The bot does **not** register slash commands by itself on boot: registration is a
+separate command, because it replaces the whole scope's set and running it on every
+restart would be a POST to Discord per deploy.
 
 ```bash
 sudo k3s kubectl -n roboteco exec deploy/roboteco -- \
   node --enable-source-maps dist/deploy-commands.js
 ```
 
-Rodar de novo é necessário só quando um comando muda (nome, descrição,
-opções). Não é preciso reiniciar o pod depois.
+Running it again is only needed when a command changes (name, description,
+options). No pod restart afterwards.
 
-## Operação
+## Operation
 
 ```bash
-# estado
+# state
 sudo k3s kubectl -n roboteco get pods,svc,ingress
 sudo k3s kubectl -n roboteco logs deploy/roboteco --tail=100
 
-# log da migração (initContainer)
+# migration log (initContainer)
 sudo k3s kubectl -n roboteco logs deploy/roboteco -c migrate
 
-# o painel está no ar?
+# is the panel up?
 curl -s https://roboteco.giomartins.dev/health
 ```
 
-### O que o painel escreve, e onde
+### What the panel writes, and where
 
-| Arquivo | Fica em | Sobrevive a |
+| File | Lives in | Survives |
 | --- | --- | --- |
-| `panel/settings.json` | PVC `roboteco-panel` | redeploy (é volume) |
+| `panel/settings.json` | PVC `roboteco-panel` | redeploy (it is a volume) |
 | `panel/commands.json` | PVC `roboteco-panel` | redeploy |
-| `plugins/registry.json` | filesystem do container | restart do processo, **não** a um redeploy |
+| `plugins/registry.json` | container filesystem | process restart, **not** a redeploy |
 
-`plugins/registry.json` não é volume de propósito: o do git é a fonte da verdade
-de qual plugin está instalado, e um volume esconderia a versão nova a cada
-deploy. Ligar/desligar plugin é reversível — o deploy traz o registry de volta.
+`plugins/registry.json` is deliberately not a volume: the one in git is the source
+of truth for which plugin is installed, and a volume would hide the new version on
+every deploy. Enabling/disabling a plugin is reversible — the deploy brings the
+registry back.
 
-A allowlist de e-mails vive nos **dois** lugares: no Secret (`PANEL_ALLOWED_EMAILS`,
-o estado inicial) e em `panel/settings.json` (o que o painel salva). O arquivo
-ganha do Secret sempre que existe, então editar no painel funciona sem tocar no
-Secret. O inverso não vale: mudar o Secret não sobrepõe um arquivo existente.
+The email allowlist lives in **both** places: in the Secret (`PANEL_ALLOWED_EMAILS`,
+the initial state) and in `panel/settings.json` (what the panel saves). The file
+wins over the Secret whenever it exists, so editing in the panel works without
+touching the Secret. The reverse does not hold: changing the Secret does not
+override an existing file.
 
-### Plugins: `.wasm` não vem na imagem
+### Plugins: `.wasm` does not ship in the image
 
-`plugins/dist/*.wasm` é buildado por `scripts/build-plugins.sh` e está no
-`.gitignore`. A imagem copia só o `registry.json`, então no cluster todo plugin
-aparece como "não carregou: ENOENT" e nenhum comando de plugin é registrado. Os
-comandos embutidos (módulos do bot) funcionam normalmente.
+`plugins/dist/*.wasm` is built by `scripts/build-plugins.sh` and is in
+`.gitignore`. The image copies only `registry.json`, so in the cluster every plugin
+shows up as "did not load: ENOENT" and no plugin command is registered. The
+built-in commands (the bot's modules) work normally.
 
-Para levar um plugin ao cluster, o caminho é o repositório: buildar o `.wasm`,
-commitar (tirando a linha `plugins/dist/` do `.gitignore`) e rebuildar a imagem.
-Instalar plugin pelo painel não é suportado por desenho.
+To get a plugin into the cluster, the path is the repository: build the `.wasm`,
+commit it (removing the `plugins/dist/` line from `.gitignore`) and rebuild the
+image. Installing a plugin from the panel is not supported by design.
 
-### Reiniciar pelo painel
+### Restart from the panel
 
-`ROBOTECO_RESTART=docker` está setado no Deployment: o botão "Reiniciar" do
-painel faz `kill -TERM 1`, o PID 1 é o node, e o kubelet sobe o container de
-novo. Não há docker para falar — o nome da variável é histórico, o efeito é o
-mesmo do compose.
+`ROBOTECO_RESTART=docker` is set in the Deployment: the panel's "Restart" button
+does `kill -TERM 1`, PID 1 is node, and the kubelet brings the container back.
+There is no docker to talk to — the variable name is historical, the effect is the
+same as in the compose file.
 
-## Por que um pod só
+## Why a single pod
 
-O painel lê estado do bot em memória (`client.guilds`, `client.isReady()`).
-Separar em dois Deployments obrigaria a inventar uma RPC para responder o que
-hoje é uma leitura de campo. O preço aceito: o painel cai junto com o bot — que
-é o painel dele, então é honesto.
+The panel reads the bot's state from memory (`client.guilds`, `client.isReady()`).
+Splitting into two Deployments would force inventing an RPC to answer what is today
+a field read. The accepted price: the panel goes down with the bot — which is the
+bot's own panel, so it is honest.
 
-`strategy: Recreate` não é preferência: o PVC é `ReadWriteOnce` (dois pods
-escrevendo os mesmos JSONs) e dois gateways com o mesmo token brigam pela sessão
-do Discord.
+`strategy: Recreate` is not a preference: the PVC is `ReadWriteOnce` (two pods
+writing the same JSONs) and two gateways with the same token fight over the Discord
+session.

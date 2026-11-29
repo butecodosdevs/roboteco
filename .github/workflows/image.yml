@@ -18,7 +18,7 @@ name: image
 # ## The three entry points
 #
 # - `workflow_run` of `ci`, on `main`, `conclusion == 'success'`: build, push,
-#   and record the digest in the infra repo. This is the only path that deploys.
+#   and record the digest in this repository. This is the only path that deploys.
 #   `needs` cannot give this guarantee: it only links jobs inside ONE workflow.
 # - `pull_request`: build only, no push and no deploy. This is the path that
 #   answers "does this PR still compile?" before it merges — the plugin stage

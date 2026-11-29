@@ -1,25 +1,25 @@
-# pg-backup — dump diário do Postgres do roboteco.
+# pg-backup — daily dump of roboteco's Postgres.
 #
-# ## Por que aqui dentro, e não no `persistence/pg-backup`
+# ## Why it lives here and not in `persistence/pg-backup`
 #
-# Aquele job lê `secret/postgres` de lá e dumpa TODAS as bases daquele servidor.
-# Este banco é outro servidor, em outro namespace, então o job tem que morar
-# aqui: `secretKeyRef` não cruza namespace.
+# That job reads `secret/postgres` from over there and dumps EVERY database on
+# that server. This database is another server, in another namespace, so the job
+# has to live here: `secretKeyRef` does not cross namespaces.
 #
-# ## Por que `pg_dump` e não um snapshot do PVC
+# ## Why `pg_dump` and not a PVC snapshot
 #
-# `local-path` não tem snapshot. Um `tar` do PGDATA com o servidor rodando copia
-# páginas no meio de uma escrita e produz um backup que só falha no restore —
-# o pior resultado possível. `pg_dump` lê por transação e o arquivo é provado
-# legível logo depois, com `pg_restore --list`.
+# `local-path` has no snapshot. A `tar` of PGDATA with the server running copies
+# pages in the middle of a write and produces a backup that only fails on restore
+# — the worst possible outcome. `pg_dump` reads per transaction and the file is
+# proven readable right after, with `pg_restore --list`.
 #
-# ## O que ele NÃO protege
+# ## What it does NOT protect against
 #
-# Falha de disco. O destino é o Garage, que mora no MESMO nó e no MESMO disco
-# (`local-path`). Se o disco morrer, banco e backup morrem juntos. Trocar o
-# destino para Backblaze B2/R2 é uma variável de ambiente e uma credencial — não
-# foi feito porque exigiria conta fora do cluster, e um backup local ainda vale
-# infinitamente mais que nenhum.
+# Disk failure. The destination is Garage, which lives on the SAME node and the
+# SAME disk (`local-path`). If the disk dies, database and backup die together.
+# Moving the destination to Backblaze B2/R2 is one environment variable and one
+# credential — it was not done because it would require an account outside the
+# cluster, and a local backup is still worth infinitely more than none.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -29,8 +29,8 @@ metadata:
 spec:
   schedule: "0 3 * * *"
   timeZone: America/Sao_Paulo
-  # Duas execuções sobrepostas dumparia a mesma base duas vezes e escreveriam
-  # dois prefixos. O segundo não acrescenta backup, só disco.
+  # Two overlapping runs would dump the same database twice and write two
+  # prefixes. The second adds no backup, only disk.
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 3
@@ -51,8 +51,8 @@ spec:
               type: RuntimeDefault
           initContainers:
             - name: dump
-              # `pg_dump` vem na imagem do Postgres; é a mesma tag do
-              # `deploy/postgres`, já no nó.
+              # `pg_dump` ships in the Postgres image; it is the same tag as
+              # `deploy/postgres`, already on the node.
               image: postgres:18-alpine
               command: ["/bin/sh", "-c"]
               args:
@@ -61,20 +61,20 @@ spec:
                   echo "== dump =="
                   pg_dump -Fc -d "$PGDATABASE" -f /backup/roboteco.dump
 
-                  # Prova que o arquivo é um dump legível, não só um arquivo.
-                  # Um backup de 0 bytes com exit 0 ocupa o lugar de um bom e só
-                  # se revela no restore.
+                  # Proves the file is a readable dump, not just a file.
+                  # A 0-byte backup with exit 0 takes the place of a good one and
+                  # only reveals itself on restore.
                   pg_restore --list /backup/roboteco.dump > /dev/null
                   echo "   ok: $(wc -c < /backup/roboteco.dump) bytes"
 
-                  # Roles, que `pg_dump` não leva: restaurar num cluster limpo
-                  # falha por role inexistente, no meio, com banco pela metade.
+                  # Roles, which `pg_dump` does not carry: restoring into a clean
+                  # cluster fails on a missing role, halfway, with a half database.
                   pg_dumpall --globals-only -f /backup/globals.sql
                   echo "   ok: $(wc -c < /backup/globals.sql) bytes"
 
                   total=$(wc -c /backup/*.dump | tail -1 | awk '{print $1}')
                   if [ "${total:-0}" -lt 1024 ]; then
-                    echo "ERRO: dump implausível ($total bytes)" >&2
+                    echo "ERROR: implausible dump ($total bytes)" >&2
                     exit 1
                   fi
               env:
@@ -106,35 +106,35 @@ spec:
                   mountPath: /tmp
           containers:
             - name: upload
-              # `mc` vem na imagem do MinIO que já está no nó e fala S3 com o
-              # Garage sem nenhuma configuração extra.
+              # `mc` ships in the MinIO image already on the node and speaks S3
+              # to Garage with no extra configuration.
               image: registry.giomartins.dev:5000/minio:RELEASE.2025-09-07T16-13-09Z
               command: ["/bin/sh", "-c"]
               args:
                 - |
                   set -eu
-                  mc alias set destino "$S3_ENDPOINT" "$S3_ACCESS_KEY_ID" "$S3_SECRET_ACCESS_KEY"
+                  mc alias set target "$S3_ENDPOINT" "$S3_ACCESS_KEY_ID" "$S3_SECRET_ACCESS_KEY"
 
-                  # Prefixo por execução: duas rodadas no mesmo dia geram dois
-                  # backups e nenhum sobrescreve o outro.
+                  # A prefix per run: two runs on the same day produce two backups
+                  # and neither overwrites the other.
                   #
-                  # O bucket é o `roboteco`, o mesmo que o app usa — e NÃO um
-                  # `pg-backup` próprio. `--default-bucket` cria UM bucket, com
-                  # a chave do Secret, e essa chave só tem permissão nele:
-                  # `mc mb` num terceiro nome falha com AccessDenied, que foi o
-                  # que a primeira execução mostrou. O prefixo `pg-backup/`
-                  # separa o que é backup do que é dado do app.
+                  # The bucket is `roboteco`, the same one the app uses — and NOT a
+                  # `pg-backup` of its own. `--default-bucket` creates ONE bucket,
+                  # with the Secret's key, and that key only has permission on it:
+                  # `mc mb` on a third name fails with AccessDenied, which is what
+                  # the first run showed. The `pg-backup/` prefix separates what is
+                  # backup from what is app data.
                   stamp=$(date -u +%Y%m%dT%H%M%SZ)
                   echo "== upload: $stamp =="
-                  mc cp --recursive /backup/ "destino/$S3_BUCKET/pg-backup/$stamp/"
+                  mc cp --recursive /backup/ "target/$S3_BUCKET/pg-backup/$stamp/"
 
-                  # Retenção por IDADE, não por contagem: cinco rodadas no mesmo
-                  # dia ficam todas dentro da janela.
-                  echo "== retenção: 14 dias =="
-                  mc rm --recursive --force --older-than 14d "destino/$S3_BUCKET/pg-backup/" || true
+                  # Retention by AGE, not by count: five runs on the same day all
+                  # stay inside the window.
+                  echo "== retention: 14 days =="
+                  mc rm --recursive --force --older-than 14d "target/$S3_BUCKET/pg-backup/" || true
 
-                  echo "== estado do bucket =="
-                  mc ls --recursive "destino/$S3_BUCKET/pg-backup/" | tail -20
+                  echo "== bucket state =="
+                  mc ls --recursive "target/$S3_BUCKET/pg-backup/" | tail -20
               env:
                 - name: S3_BUCKET
                   value: roboteco
@@ -150,8 +150,8 @@ spec:
                     secretKeyRef:
                       name: roboteco
                       key: S3_SECRET_ACCESS_KEY
-                # `mc` grava config no HOME; com rootfs read-only isso aponta
-                # para um caminho inexistente.
+                # `mc` writes config to HOME; with a read-only rootfs that points
+                # at a path that does not exist.
                 - name: MC_CONFIG_DIR
                   value: /tmp/.mc
               resources:
@@ -172,8 +172,8 @@ spec:
                 - name: tmp
                   mountPath: /tmp
           volumes:
-            # O dump vive entre os dois containers e morre com o pod. PVC aqui
-            # só ocuparia disco com algo que já foi para o bucket.
+            # The dump lives between the two containers and dies with the pod. A
+            # PVC here would only fill disk with something already in the bucket.
             - name: backup
               emptyDir: {}
             - name: tmp

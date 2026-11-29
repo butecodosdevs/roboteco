@@ -1,35 +1,35 @@
 #!/usr/bin/env bash
-# bump-digest.sh — grava neste repositório o digest que o CI acabou de publicar.
+# bump-digest.sh — records the digest the CI just published into this repository.
 #
-# ## Por que isto existe
+# ## Why this exists
 #
-# Todo manifesto em `deploy/` fixa **digest**, não tag:
+# Every manifest under `deploy/` pins a **digest**, not a tag:
 #
 #     image: registry.giomartins.dev:5000/roboteco@sha256:f5952031...
 #
-# Fixar digest é a escolha certa (imutável, e é o que impede "upgrade de versão"
-# acidental no meio de outra mudança). Mas o CI publica no registry e alguém
-# precisa escrever o digest novo no manifesto — senão o pod continua na imagem
-# velha, para sempre, com o CI verde.
+# Pinning a digest is the right choice (immutable, and it is what prevents an
+# accidental "version upgrade" in the middle of another change). But the CI pushes
+# to the registry and someone has to write the new digest into the manifest —
+# otherwise the pod stays on the old image forever, with a green CI.
 #
-# ## Por que aqui e não no repositório de infra
+# ## Why here and not in the infra repository
 #
-# O manifesto mora no mesmo repositório do código que ele descreve. Um deploy
-# passa a ser um commit só, revisável junto da mudança que o motivou, e não um
-# commit anônimo num repositório diferente. O repositório de infra ficou só com
-# o que é bootstrap de cluster (namespace, credencial de registry, ArgoCD).
+# The manifest lives in the same repository as the code it describes. A deploy
+# becomes a single commit, reviewable next to the change that motivated it, and
+# not an anonymous commit in a different repository. The infra repository kept
+# only what is cluster bootstrap (namespace, registry credential, ArgoCD).
 #
-# ## Uso
+# ## Usage
 #
 #   ./scripts/bump-digest.sh <app> <digest>
 #
-# Ex.: ./scripts/bump-digest.sh roboteco sha256:52326c1d3002...
+# E.g.: ./scripts/bump-digest.sh roboteco sha256:52326c1d3002...
 #
-# Sai com 0 quando não há nada a fazer (digest já é o do manifesto) — o
-# workflow não deve falhar por isso.
+# Exits 0 when there is nothing to do (the manifest already has the digest) — the
+# workflow must not fail because of that.
 set -euo pipefail
 
-: "${1:?uso: bump-digest.sh <app> <digest>}"
+: "${1:?usage: bump-digest.sh <app> <digest>}"
 APP="$1"
 DIGEST="$2"
 
@@ -40,16 +40,16 @@ esac
 
 REGISTRY_HOST="registry.giomartins.dev:5000"
 
-# O filtro exige `image:` no começo da linha: um comentário que cite a imagem
-# não deve casar, ou o script reescreveria texto.
+# The filter requires `image:` at the start of the line: a comment that mentions
+# the image must not match, or the script would rewrite text.
 #
-# `while read` em vez de `mapfile`: o bash 3.2 do macOS (o script roda no runner
-# E na mão) não tem `mapfile`.
+# `while read` instead of `mapfile`: macOS's bash 3.2 (the script runs on the
+# runner AND by hand) has no `mapfile`.
 #
-# O filtro aceita `@sha256:` E `:tag`. Tag existe só no PRIMEIRO deploy de um
-# app: o manifesto nasce com `:latest` porque o digest ainda não foi publicado,
-# e este script troca por `@sha256:` no primeiro run do CI. Depois disso a linha
-# nunca mais volta a ter tag.
+# The filter accepts `@sha256:` AND `:tag`. A tag exists only on an app's FIRST
+# deploy: the manifest is born with `:latest` because the digest has not been
+# published yet, and this script swaps it for `@sha256:` on the CI's first run.
+# After that the line never goes back to a tag.
 FILES=$(grep -rlE "^[[:space:]]*image: ${REGISTRY_HOST}/${APP}(@sha256:|:)" deploy --include='*.yaml' 2>/dev/null || true)
 
 if [ -z "$FILES" ]; then
@@ -59,8 +59,8 @@ if [ -z "$FILES" ]; then
 fi
 
 CHANGED=0
-# `IFS` com newline: nomes de arquivo do repo não têm espaço, e isso evita
-# depender de arrays (bash 3.2 do macOS não tem `mapfile`).
+# `IFS` with a newline: repo filenames have no spaces, and this avoids depending
+# on arrays (macOS's bash 3.2 has no `mapfile`).
 OLDIFS="$IFS"; IFS='
 '
 for f in $FILES; do
@@ -71,16 +71,16 @@ for f in $FILES; do
     continue
   fi
   echo "  $f: updating to ${DIGEST:0:19}..."
-  # `perl -pi` em vez de `sed -i`: o BSD sed do macOS e o GNU sed do runner
-  # têm sintaxes de `-i` diferentes, e este script roda nos dois.
+  # `perl -pi` instead of `sed -i`: macOS's BSD sed and the runner's GNU sed have
+  # different `-i` syntaxes, and this script runs on both.
   if grep -q "${REGISTRY_HOST}/${APP}@sha256:" "$f"; then
-    # Caminho normal: digest antigo -> digest novo. `\@` NÃO é decoração: em
-    # Perl, dentro de string com aspas duplas, `@sha256` é interpolado como
-    # ARRAY (nome de array válido) e vira string vazia — o regex deixa de
-    # casar e o script "funciona" sem mudar nada.
+    # Normal path: old digest -> new digest. `\@` is NOT decoration: in Perl,
+    # inside a double-quoted string, `@sha256` is interpolated as an ARRAY (a
+    # valid array name) and becomes an empty string — the regex stops matching and
+    # the script "works" without changing anything.
     perl -pi -e "s|(${REGISTRY_HOST}/${APP})\@sha256:[0-9a-f]{64}|\$1\@${DIGEST}|g" "$f"
   else
-    # Primeiro deploy: a linha ainda tem `:tag`. Troca a tag pelo digest.
+    # First deploy: the line still has `:tag`. Swap the tag for the digest.
     perl -pi -e "s|(${REGISTRY_HOST}/${APP}):[A-Za-z0-9._-]+|\$1\@${DIGEST}|g" "$f"
   fi
   CHANGED=1
@@ -94,7 +94,7 @@ if [ "$CHANGED" -eq 0 ]; then
   exit 0
 fi
 
-# Só PREPARA (`git add`); o commit é do workflow, um por run.
+# Only PREPARES (`git add`); the commit is the workflow's, one per run.
 # shellcheck disable=SC2086
 git add $FILES
 echo "staged"

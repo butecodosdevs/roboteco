@@ -1,33 +1,35 @@
-# roboteco — o bot do Discord da comunidade + o painel web de administração.
+# roboteco — the community's Discord bot plus its web admin panel.
 #
-# ## Por que o kustomization mora na RAIZ do repo
+# ## Why the kustomization lives at the REPOSITORY ROOT
 #
-# `configMapGenerator` recusa arquivo fora do diretório do kustomization:
+# `configMapGenerator` refuses a file outside the kustomization directory:
 #
 #   error: security; file '/…/web/index.html' is not in or below '/…/deploy'
 #
-# O front mora em `web/` (é código de aplicação, versionado junto do `src/` que
-# o serve) e os manifests em `deploy/`. A única forma de gerar o ConfigMap do
-# front sem copiar o arquivo é o kustomization ficar acima dos dois — por isso
-# este arquivo está aqui e não em `deploy/`.
+# The front lives in `web/` (it is application code, versioned next to the
+# `src/` that serves it) and the manifests live in `deploy/`. The only way to
+# generate the front's ConfigMap without copying the file is for the
+# kustomization to sit above both — which is why this file is here and not in
+# `deploy/`.
 #
-# ## Por que o namespace é o ambiente inteiro
+# ## Why the namespace is the whole environment
 #
-# Postgres, Garage (object storage), Valkey, o backup diário e o PVC do painel
-# são todos deste app. Nada é compartilhado com `persistence/`, então subir ou
-# destruir o bot não toca em nenhum outro workload do cluster.
+# Postgres, Garage (object storage), Valkey, the daily backup and the panel's
+# PVC all belong to this app. Nothing is shared with `persistence/`, so bringing
+# the bot up or tearing it down touches no other workload in the cluster.
 #
-# ## O que NÃO está aqui, de propósito
+# ## What is deliberately NOT here
 #
-# - **Job de migração**: o `initContainer` do Deployment roda
-#   `dist/db/migrate.js` antes do bot subir, e o migrator do drizzle é
-#   idempotente. Um Job separado teria que ser reaplicado a cada migração nova,
-#   e um Job que o ArgoCD já aplicou não muda com `kubectl apply`.
-# - **Job de deploy-commands**: o comando é dado uma vez por mudança de
-#   comando, e um Job no git rodaria de novo a cada sync. Ver o README para o
-#   `kubectl exec` que faz isso.
+# - **Migration Job**: the Deployment's `initContainer` runs
+#   `dist/db/migrate.js` before the bot starts, and drizzle's migrator is
+#   idempotent. A separate Job would have to be reapplied on every new
+#   migration, and a Job the ArgoCD already applied does not change with
+#   `kubectl apply`.
+# - **deploy-commands Job**: the command runs once per command change, and a Job
+#   in git would run again on every sync. See the README for the `kubectl exec`
+#   that does it.
 #
-# Ver `deploy/deployment.yaml` para o porquê de cada env e do volume.
+# See `deploy/deployment.yaml` for the reason behind each env and volume.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -42,23 +44,23 @@ resources:
   - deploy/garage.yaml
   - deploy/backup.yaml
 
-# O front do painel (`web/index.html` e `web/panel.css`) é gerado daqui, do
-# mesmo diretório em que ele é escrito. Antes disso existia uma cópia no repo de
-# infra, sincronizada por um script, porque o kustomize não atravessa fronteira
-# de repositório — e a cópia divergia em silêncio quando alguém esquecia de
-# rodar o script.
+# The panel front (`web/index.html` and `web/panel.css`) is generated from here,
+# from the very directory it is written in. Before this there was a copy in the
+# infra repo, kept aligned by a script, because kustomize does not cross a
+# repository boundary — and the copy drifted in silence whenever someone forgot
+# to run the script.
 #
-# ## Por que sem hash no nome
+# ## Why no hash in the name
 #
-# Com hash, editar `index.html` renomeia o ConfigMap e o kustomize reescreve a
-# referência no Deployment — o pod reinicia. Isso é exatamente o que esta
-# mudança existe para evitar: o bot não deve reconectar o gateway do Discord
-# porque uma linha de CSS mudou. Sem hash, o ArgoCD aplica o ConfigMap no lugar
-# e o kubelet troca o arquivo no pod que está de pé, em ~60s.
+# With a hash, editing `index.html` renames the ConfigMap and kustomize rewrites
+# the reference in the Deployment — the pod restarts. That is exactly what this
+# change exists to avoid: the bot must not reconnect the Discord gateway because
+# a CSS line changed. Without a hash, the ArgoCD applies the ConfigMap in place
+# and the kubelet swaps the file in the running pod, in ~60s.
 #
-# O preço: o `kubectl rollout status` não diz nada sobre o front, porque não há
-# rollout. A conferência é `kubectl -n roboteco exec deploy/roboteco -- md5sum
-# /app/web/index.html` contra `md5 -q web/index.html`.
+# The price: `kubectl rollout status` says nothing about the front, because there
+# is no rollout. The check is `kubectl -n roboteco exec deploy/roboteco -- md5sum
+# /app/web/index.html` against `md5 -q web/index.html`.
 configMapGenerator:
   - name: roboteco-web
     files:
@@ -67,10 +69,10 @@ configMapGenerator:
     options:
       disableNameSuffixHash: true
 
-# `labels` e não `commonLabels`: o segundo também reescreve os SELECTORS (do
-# Deployment e dos Services), e selector de Deployment é imutável — uma label
-# nova aqui depois vira `field is immutable` no primeiro sync. `labels.pairs`
-# pinta só metadata, que é o que se quer.
+# `labels` and not `commonLabels`: the latter also rewrites the SELECTORS (of the
+# Deployment and the Services), and a Deployment selector is immutable — a new
+# label here later becomes `field is immutable` on the first sync.
+# `labels.pairs` paints only metadata, which is what is wanted.
 labels:
   - pairs:
       app.kubernetes.io/part-of: giomartins

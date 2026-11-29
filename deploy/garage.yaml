@@ -1,35 +1,35 @@
-# garage — o object storage do bot, dentro do namespace dele.
+# garage — the bot's object storage, inside its own namespace.
 #
-# ## Por que Garage, e não o `persistence/minio`
+# ## Why Garage and not `persistence/minio`
 #
-# É o que o `compose.prod.yaml` sobe, então dev e produção rodam o mesmo
-# software. E, como o `postgres` ao lado, o namespace sobe e desce inteiro: um
-# `mc rm --recursive` de outro app não alcança o bucket do bot.
+# It is what `compose.prod.yaml` brings up, so dev and production run the same
+# software. And, like the `postgres` next door, the namespace comes up and goes
+# down whole: another app's `mc rm --recursive` does not reach the bot's bucket.
 #
-# ## Layout, chave e bucket: duas flags, nenhum Job
+# ## Layout, key and bucket: two flags, no Job
 #
-# A configuração "de verdade" do Garage é explícita — atribuir layout ao nó,
-# criar bucket, importar chave. A partir da v2.3.0 as duas flags abaixo fazem
-# tudo no primeiro boot:
+# Garage's "real" configuration is explicit — assign a layout to the node, create
+# the bucket, import the key. Since v2.3.0 the two flags below do all of it on
+# the first boot:
 #
-#   --single-node     aplica o layout de um nó só, sem replicação
-#   --default-bucket  cria a chave e o bucket a partir das GARAGE_DEFAULT_*.
-#                     Implica --default-access-key.
+#   --single-node     applies the single-node layout, no replication
+#   --default-bucket  creates the key and the bucket from GARAGE_DEFAULT_*.
+#                     Implies --default-access-key.
 #
-# A versão anterior deste arquivo usava só `--single-node` e esperava que o
-# bucket nascesse das variáveis. Ele não nasce: sem `--default-bucket`, o
-# Garage aplica o layout e para aí. O sintoma é silencioso — o bot sobe, loga
-# e só quebra no primeiro upload.
+# The previous version of this file used only `--single-node` and expected the
+# bucket to be born from the variables. It is not: without `--default-bucket`,
+# Garage applies the layout and stops there. The symptom is silent — the bot
+# starts, logs in, and only breaks on the first upload.
 #
-# A tentativa de resolver isso com um Job foi descartada: a imagem é `scratch`
-# (só `/garage`, sem `/bin/sh`), então um Job com script não roda. As flags
-# eliminam o Job e a classe de erro de idempotência que ele traria.
+# The attempt to solve that with a Job was discarded: the image is `scratch`
+# (only `/garage`, no `/bin/sh`), so a Job with a script does not run. The flags
+# remove the Job and the class of idempotency error it would bring.
 #
-# ## Estado
+# ## State
 #
-# `replication_factor = 1` e um único nó: object store de conveniência para um
-# bot, não um cluster de três zonas. O PVC guarda metadata e dados; os dois
-# morrem com o namespace.
+# `replication_factor = 1` and a single node: an object store of convenience for
+# one bot, not a three-zone cluster. The PVC holds metadata and data; both die
+# with the namespace.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -37,7 +37,7 @@ metadata:
   labels:
     app.kubernetes.io/name: garage
 data:
-  # Mesmas chaves do `garage.toml` do repositório do bot.
+  # The same keys as the bot repository's `garage.toml`.
   garage.toml: |
     metadata_dir = "/var/lib/garage/meta"
     data_dir = "/var/lib/garage/data"
@@ -45,10 +45,10 @@ data:
     replication_factor = 1
 
     rpc_bind_addr = "[::]:3901"
-    # `127.0.0.1` e NÃO o nome do Service. Com o Service aqui, o endereço RPC
-    # só resolve depois que o pod está `Ready`, e o pod só fica `Ready` quando
-    # o RPC responde — um ciclo em que o probe nunca passa. É um nó só, então
-    # o "endereço público" do nó é ele mesmo.
+    # `127.0.0.1` and NOT the Service name. With the Service here, the RPC
+    # address only resolves after the pod is `Ready`, and the pod only becomes
+    # `Ready` when RPC answers — a cycle the probe never escapes. It is a single
+    # node, so the node's "public address" is itself.
     rpc_public_addr = "127.0.0.1:3901"
 
     [s3_api]
@@ -67,9 +67,9 @@ spec:
   storageClassName: local-path
   resources:
     requests:
-      # O bot não escreve nada no S3 hoje (`src/storage` existe, mas ninguém
-      # importa). 5Gi é o teto do que o painel poderia jogar ali sem virar
-      # problema de disco.
+      # The bot writes nothing to S3 today (`src/storage` exists, but no module
+      # imports it). 5Gi is the ceiling of what the panel could throw in there
+      # without becoming a disk problem.
       storage: 5Gi
 ---
 apiVersion: apps/v1
@@ -91,8 +91,8 @@ spec:
         app.kubernetes.io/name: garage
     spec:
       securityContext:
-        # A imagem cria os diretórios de dados como root; `runAsUser` fica de
-        # fora para o entrypoint poder `chown` um PVC recém-criado.
+        # The image creates the data directories as root; `runAsUser` stays out
+        # so the entrypoint can `chown` a freshly created PVC.
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -105,9 +105,9 @@ spec:
                 secretKeyRef:
                   name: garage
                   key: GARAGE_RPC_SECRET
-            # Nomes exatos que `--default-bucket` lê. O Secret já tem os dois
-            # valores, então o bot e o Garage concordam na credencial sem
-            # ninguém copiar nada à mão.
+            # Exact names that `--default-bucket` reads. The Secret already has
+            # both values, so the bot and Garage agree on the credential with
+            # nobody copying anything by hand.
             - name: GARAGE_DEFAULT_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
@@ -128,9 +128,9 @@ spec:
               containerPort: 3901
           readinessProbe:
             exec:
-              # `garage status` fala com o próprio processo pelo socket RPC e
-              # falha enquanto o layout não existe — que é exatamente a
-              # pergunta da readiness: dá para servir S3?
+              # `garage status` talks to its own process over the RPC socket and
+              # fails while the layout does not exist — which is exactly the
+              # readiness question: can it serve S3?
               command: ["/garage", "status"]
             initialDelaySeconds: 10
             periodSeconds: 10

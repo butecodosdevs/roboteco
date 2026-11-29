@@ -1,49 +1,50 @@
-# roboteco — o bot + painel, num pod só.
+# roboteco — the bot plus the panel, in a single pod.
 #
-# ## Por que um pod só, e não bot + painel separados
+# ## Why one pod and not bot + panel separately
 #
-# O painel LÊ o estado do bot: as guildas em que ele está (`client.guilds`), se o
-# gateway está pronto, quantos membros um servidor tem. Ele não é um CRUD sobre o
-# banco — metade das respostas sai do objeto `Client`. Dois Deployments
-# obrigariam a inventar uma RPC entre eles para responder o que hoje é uma
-# leitura de memória, e o bot já é um processo pequeno. A consequência aceita: o
-# painel cai junto com o bot, o que é honesto (é o painel DELE).
+# The panel READS the bot's state: the guilds it is in (`client.guilds`), whether
+# the gateway is ready, how many members a server has. It is not a CRUD over the
+# database — half the answers come from the `Client` object. Two Deployments
+# would force inventing an RPC between them to answer what is today a memory
+# read, and the bot is already a small process. The accepted consequence: the
+# panel goes down with the bot, which is honest (it is the panel OF the bot).
 #
-# ## `strategy: Recreate`, e não `RollingUpdate`
+# ## `strategy: Recreate`, not `RollingUpdate`
 #
-# O `panel/` é um PVC `ReadWriteOnce` com dois arquivos que o painel escreve
-# (`settings.json`, `commands.json`). Dois pods ao mesmo tempo escrevendo os
-# mesmos arquivos por cima um do outro é a pior forma de perder uma allowlist.
-# `Recreate` também respeita o Discord: dois gateways com o mesmo token brigam
-# pela sessão, e o antigo derruba o novo em loop.
+# `panel/` is a `ReadWriteOnce` PVC with two files the panel writes
+# (`settings.json`, `commands.json`). Two pods writing the same files over each
+# other at the same time is the worst way to lose an allowlist. `Recreate` also
+# respects Discord: two gateways with the same token fight over the session, and
+# the old one drops the new one in a loop.
 #
-# ## O `initContainer` de migração
+# ## The migration `initContainer`
 #
-# `dist/db/migrate.js` roda a pasta `drizzle/` inteira, e o migrator do drizzle
-# só aplica o que ainda não está na tabela `__drizzle_migrations`. Então rodar em
-# todo boot é seguro e é o único jeito de a migração chegar no cluster sem um Job
-# que o ArgoCD aplicaria e nunca mais atualizaria. O bot só sobe depois que ele
-# exit 0 (`initContainer` não tem retry: falhou, o pod fica em `Init:Error` e o
-# log da migração é o que se lê).
+# `dist/db/migrate.js` runs the whole `drizzle/` folder, and drizzle's migrator
+# applies only what is not yet in the `__drizzle_migrations` table. So running it
+# on every boot is safe, and it is the only way for a migration to reach the
+# cluster without a Job that the ArgoCD would apply once and never update again.
+# The bot only starts after it exits 0 (`initContainer` has no retry: if it fails,
+# the pod sits in `Init:Error` and the migration log is what you read).
 #
-# ## Env: o que vem de Secret, o que é literal
+# ## Env: what comes from a Secret, what is literal
 #
-# Vai para `Secret roboteco` (`k8s/bootstrap/roboteco-secret.sh`): token do
-# Discord, Client ID, `DISCORD_CLIENT_SECRET`, `DATABASE_URL`, `PANEL_SECRET`, a chave do
-# S3 e a allowlist inicial. Tudo o que é credencial ou muda por ambiente.
+# Goes into `Secret roboteco` (`k8s/bootstrap/roboteco-secret.sh`): the Discord
+# token, Client ID, `DISCORD_CLIENT_SECRET`, `DATABASE_URL`, `PANEL_SECRET`, the
+# S3 key and the initial allowlist. Everything that is a credential or changes
+# per environment.
 #
-# Fica literal aqui: endereço de Service (`postgres`, `garage`, `valkey`, todos
-# neste namespace), nome de bucket, `PANEL_URL`, `NODE_ENV`. Um valor que não é
-# segredo e é o mesmo em todo ambiente lido de Secret só esconde o que o pod
-# está fazendo.
+# Stays literal here: Service address (`postgres`, `garage`, `valkey`, all in
+# this namespace), bucket name, `PANEL_URL`, `NODE_ENV`. A value that is not a
+# secret and is the same in every environment, read from a Secret, only hides
+# what the pod is doing.
 #
-# ## A stack inteira mora neste namespace
+# ## The whole stack lives in this namespace
 #
-# `postgres.yaml`, `garage.yaml` e `backup.yaml` definem o banco, o object
-# storage e o dump diário do bot. Nada de `persistence/`: o namespace é o
-# ambiente, e ele sobe e desce inteiro. O preço é RAM (`postgres` 256Mi,
-# `garage` 128Mi), pago de bom grado num nó com folga e em troca de um `DROP
-# DATABASE` de outro app não alcançar o bot.
+# `postgres.yaml`, `garage.yaml` and `backup.yaml` define the bot's database, its
+# object storage and its daily dump. No `persistence/`: the namespace is the
+# environment, and it comes up and goes down whole. The price is RAM (`postgres`
+# 256Mi, `garage` 128Mi), gladly paid on a node with room in exchange for another
+# app's `DROP DATABASE` not reaching the bot.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -55,8 +56,8 @@ spec:
   storageClassName: local-path
   resources:
     requests:
-      # Dois JSONs pequenos e os uploads do painel. 1Gi é folga de sobra; o
-      # custo é reserva no disco do nó, não alocação.
+      # Two small JSONs and the panel's uploads. 1Gi is slack to spare; the cost
+      # is a reservation on the node's disk, not an allocation.
       storage: 1Gi
 ---
 apiVersion: apps/v1
@@ -79,12 +80,12 @@ spec:
     spec:
       imagePullSecrets:
         - name: registry-credentials
-      # O discord.js fecha o websocket no SIGTERM; 30s é o que o compose
-      # também dá (`stop_grace_period`).
+      # discord.js closes the websocket on SIGTERM; 30s is what the compose file
+      # also gives it (`stop_grace_period`).
       terminationGracePeriodSeconds: 30
-      # A imagem roda como `node` (uid 1000). `fsGroup` faz o kubelet dar grupo
-      # de escrita no PVC — sem isto o processo não escreve `panel/settings.json`
-      # e o painel falha ao salvar sem erro visível.
+      # The image runs as `node` (uid 1000). `fsGroup` makes the kubelet grant
+      # write access to the PVC — without it the process cannot write
+      # `panel/settings.json` and the panel fails to save with no visible error.
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
@@ -101,10 +102,10 @@ spec:
           env:
             - name: NODE_ENV
               value: production
-            # `src/config.ts` valida o ambiente INTEIRO no import, e o migrator
-            # importa `db/client` → `config`. Sem estas duas ele morre em
-            # "S3_ENDPOINT is required" antes de tocar no banco — o que parece
-            # erro de migração e é validação de env.
+            # `src/config.ts` validates the WHOLE environment on import, and the
+            # migrator imports `db/client` → `config`. Without these two it dies
+            # on "S3_ENDPOINT is required" before touching the database — which
+            # looks like a migration error and is env validation.
             - name: S3_ENDPOINT
               value: http://garage:3900
             - name: S3_BUCKET
@@ -117,10 +118,10 @@ spec:
               memory: 256Mi
       containers:
         - name: roboteco
-          # Digest, não `:latest`: `bump-digest.sh` reconhece a linha por
-          # `@sha256:` e troca pelo digest do build correspondente. `:latest`
-          # deixaria o pod pegar uma imagem diferente a cada `imagePullPolicy`
-          # e o manifesto não diria o que roda.
+          # A digest, not `:latest`: `bump-digest.sh` recognises the line by
+          # `@sha256:` and swaps in the digest of the matching build. `:latest`
+          # would let the pod pick a different image on each pull and the
+          # manifest would not say what runs.
           image: registry.giomartins.dev:5000/roboteco@sha256:5b39b3ba964b7264501db45d4ebeb74387fa87711bd5413b5995d6078e49a911
           imagePullPolicy: IfNotPresent
           envFrom:
@@ -129,54 +130,53 @@ spec:
           env:
             - name: NODE_ENV
               value: production
-            # O servidor HTTP (painel + API) escuta nesta porta; o Service aponta
-            # para o nome `http` abaixo.
+            # The HTTP server (panel + API) listens on this port; the Service
+            # points at the `http` name below.
             - name: HEALTH_PORT
               value: "3000"
-            # Cache em memória do bot: KV de plugin e contadores. Sem PVC, o
-            # que é certo para dado que se reconstrói sozinho.
+            # The bot's in-memory cache: plugin KV and counters. No PVC, which is
+            # right for data that rebuilds itself.
             - name: VALKEY_URL
               value: redis://valkey:6379
             - name: S3_ENDPOINT
               value: http://garage:3900
-            # Tem que ser `garage`, não `us-east-1`. O Garage assina o
-            # `Authorization` com a região da SUA configuração
-            # (`[s3_api] s3_region = "garage"`, no `garage.toml` deste
-            # namespace) e recusa qualquer outra com
+            # Must be `garage`, not `us-east-1`. Garage signs the `Authorization`
+            # with the region from ITS config (`[s3_api] s3_region = "garage"`,
+            # in this namespace's `garage.toml`) and refuses any other with
             # `AuthorizationHeaderMalformed: unexpected scope: '.../us-east-1/s3/...'`.
             #
-            # Hoje `src/storage` não é importado por nenhum módulo, então o bot
-            # sobe e funciona com o valor errado — quebra no primeiro upload, e
-            # o erro é de assinatura, não de rede, o que manda a investigação
-            # para o lado errado.
+            # Today `src/storage` is not imported by any module, so the bot
+            # starts and works with the wrong value — it breaks on the first
+            # upload, and the error is a signature error, not a network one,
+            # which sends the investigation the wrong way.
             - name: S3_REGION
               value: garage
             - name: S3_BUCKET
               value: roboteco
-            # Base do callback OAuth. Tem que ser o host público: o Discord
-            # compara o `redirect_uri` com o cadastrado, e um `localhost` aqui
-            # faz o login falhar com `invalid_redirect_uri`.
+            # Base of the OAuth callback. It has to be the public host: Discord
+            # compares the `redirect_uri` with the registered one, and a
+            # `localhost` here makes login fail with `invalid_redirect_uri`.
             - name: PANEL_URL
               value: https://roboteco.giomartins.dev
-            # A imagem escuta em loopback por padrão: cookie de sessão não pode
-            # viajar em HTTP puro por uma interface pública. Aqui o Ingress é
-            # quem termina o TLS e fala com o Service, então o bind tem que ser
-            # em todas as interfaces — e a única porta publicada é a do Ingress,
-            # nunca a do pod.
+            # The image listens on loopback by default: a session cookie must not
+            # travel over plain HTTP through a public interface. Here the Ingress
+            # terminates TLS and talks to the Service, so the bind has to be on
+            # all interfaces — and the only published port is the Ingress's, never
+            # the pod's.
             - name: PANEL_HOST
               value: 0.0.0.0
-            # `kill -TERM 1` como no compose: no k8s o PID 1 é o node, então o
-            # botão "Reiniciar" do painel mata o processo e o kubelet sobe de
-            # novo. Não há docker para falar, mas o efeito é o mesmo.
+            # `kill -TERM 1` as in the compose file: in k8s PID 1 is node, so the
+            # panel's "Restart" button kills the process and the kubelet brings it
+            # back. There is no docker to talk to, but the effect is the same.
             - name: ROBOTECO_RESTART
               value: docker
           ports:
             - name: http
               containerPort: 3000
           readinessProbe:
-            # `/health` responde 503 enquanto o gateway do Discord não está
-            # pronto. Isso é o correto: o painel só serve para ler estado do bot,
-            # e com o bot fora do ar ele não tem o que mostrar.
+            # `/health` answers 503 while the Discord gateway is not ready. That
+            # is correct: the panel exists to read the bot's state, and with the
+            # bot down it has nothing to show.
             httpGet:
               path: /health
               port: http
@@ -184,11 +184,11 @@ spec:
             periodSeconds: 10
             failureThreshold: 3
           livenessProbe:
-            # Liveness NÃO é `/health`: ele responde 503 enquanto o gateway do
-            # Discord não está pronto, e um token errado viraria crashloop de
-            # restart em restart em vez de um pod `Running`/`NotReady` cujo log
-            # diz o que houve. TCP na porta é "o processo está de pé", que é a
-            # única pergunta que um restart resolve.
+            # Liveness is NOT `/health`: it answers 503 while the Discord gateway
+            # is not ready, and a wrong token would become a restart-on-restart
+            # crashloop instead of a `Running`/`NotReady` pod whose log says what
+            # happened. TCP on the port is "the process is up", the only question
+            # a restart can answer.
             tcpSocket:
               port: http
             initialDelaySeconds: 30
@@ -199,27 +199,28 @@ spec:
               cpu: 20m
               memory: 128Mi
             limits:
-              # O Extism roda WASM de plugin no processo; 512Mi é o teto que o
-              # compose também assume.
+              # Extism runs plugin WASM in-process; 512Mi is the ceiling the
+              # compose file also assumes.
               memory: 512Mi
           volumeMounts:
-            # `panel/` fora da imagem: o painel escreve `settings.json` e
-            # `commands.json` ali, e um redeploy não pode perder a allowlist.
+            # `panel/` outside the image: the panel writes `settings.json` and
+            # `commands.json` there, and a redeploy must not lose the allowlist.
             #
-            # `plugins/` NÃO é volume: ele vem da imagem (o Dockerfile copia o
-            # diretório). Ligar/desligar plugin reescreve `registry.json` no
-            # filesystem do container, o que sobrevive a um restart do processo
-            # e não a um redeploy — que é o certo, porque o `registry.json` do
-            # git é a fonte da verdade de qual plugin está instalado.
+            # `plugins/` is NOT a volume: it comes from the image (the Dockerfile
+            # copies the directory). Enabling/disabling a plugin rewrites
+            # `registry.json` in the container filesystem, which survives a
+            # process restart and not a redeploy — which is right, because the
+            # `registry.json` in git is the source of truth for which plugin is
+            # installed.
             - name: panel
               mountPath: /app/panel
-            # O front vem de um ConfigMap, não da imagem: editar `web/` vira um
-            # sync do ArgoCD, sem build e sem `Recreate` no pod.
+            # The front comes from a ConfigMap, not the image: editing `web/`
+            # becomes an ArgoCD sync, with no build and no `Recreate` on the pod.
             #
-            # O kubelet sincroniza a chave do ConfigMap no arquivo a cada ~60s,
-            # e `serveStatic` faz `readFile` por request — então não precisa nem
-            # de restart. A imagem continua com `COPY web ./web`, que é o que
-            # vale em dev (`pnpm prod:up`) e o que sobra se o ConfigMap faltar.
+            # The kubelet syncs the ConfigMap key into the file every ~60s, and
+            # `serveStatic` does a `readFile` per request — so not even a restart
+            # is needed. The image still has `COPY web ./web`, which is what counts
+            # in dev (`pnpm prod:up`) and what remains if the ConfigMap is missing.
             - name: web
               mountPath: /app/web
               readOnly: true

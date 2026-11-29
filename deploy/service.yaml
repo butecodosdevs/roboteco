@@ -1,9 +1,9 @@
-# Service `roboteco` — ClusterIP + Ingress em `roboteco.giomartins.dev`.
+# Service `roboteco` — ClusterIP plus the Ingress at `roboteco.giomartins.dev`.
 #
-# O mesmo processo serve o painel (HTML/CSS/JS de `web/`) e a API
-# (`/api/panel/*`, `/api/auth/*`): não há front separado, então um Service só
-# basta. A porta é a `HEALTH_PORT` da imagem (3000) — o nome "health" ficou do
-# Dockerfile, mas quem escuta ali é o servidor HTTP inteiro.
+# The same process serves the panel (HTML/CSS/JS from `web/`) and the API
+# (`/api/panel/*`, `/api/auth/*`): there is no separate front, so one Service is
+# enough. The port is the image's `HEALTH_PORT` (3000) — the name "health" is a
+# leftover from the Dockerfile, but what listens there is the whole HTTP server.
 apiVersion: v1
 kind: Service
 metadata:

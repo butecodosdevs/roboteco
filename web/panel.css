@@ -206,7 +206,7 @@ th.r,td.r{text-align:right}
 @keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.fade{animation:none}}
 
-/* esqueletos: pulso de opacidade, sem gradiente */
+/* skeletons: opacity pulse, no gradient */
 .sk{display:block;border-radius:4px;background:var(--surface-3);flex:0 0 auto;animation:sk-pulse 1.4s ease-in-out infinite}
 @keyframes sk-pulse{0%,100%{opacity:1}50%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}}

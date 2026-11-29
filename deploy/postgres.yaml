@@ -1,28 +1,28 @@
-# postgres — o banco do roboteco, dentro do namespace dele.
+# postgres — roboteco's database, inside its own namespace.
 #
-# ## Por que um banco próprio, e não o `persistence/postgres`
+# ## Why its own database and not `persistence/postgres`
 #
-# O `roboteco` é um produto com dono próprio (`butecodosdevs/roboteco`). Rodar
-# num banco compartilhado significa que um `DROP DATABASE` de outro app, um
-# upgrade de major ou um `pg_dumpall` mal feito alcança o bot. Um Postgres
-# dedicado custa 512Mi de RAM num nó com 44% em uso e devolve isolamento de
-# verdade: o namespace inteiro sobe e desce junto, sem tocar em ninguém.
+# `roboteco` is a product with its own owner (`butecodosdevs/roboteco`). Running
+# on a shared database means another app's `DROP DATABASE`, a major upgrade or a
+# careless `pg_dumpall` reaches the bot. A dedicated Postgres costs 512Mi of RAM
+# on a node at 44% usage and returns real isolation: the whole namespace comes up
+# and goes down together, touching nobody.
 #
-# ## Por que `Recreate`
+# ## Why `Recreate`
 #
-# `local-path` é RWO e dois processos no mesmo PGDATA corrompem. Mesma razão do
-# `deploy/valkey` ao lado.
+# `local-path` is RWO and two processes on the same PGDATA corrupt it. Same reason
+# as the `deploy/valkey` next door.
 #
-# ## `POSTGRES_PASSWORD` e a primeira subida
+# ## `POSTGRES_PASSWORD` and the first boot
 #
-# Numa subida com o PVC vazio o entrypoint roda `initdb` e usa
-# `POSTGRES_USER`/`POSTGRES_PASSWORD` para criar o superusuário. Com o PGDATA
-# já populado essas variáveis são ignoradas (a senha real está em `pg_authid`),
-# mas precisam existir: sem elas um PVC recriado do zero falharia alto, que é
-# melhor que subir um banco sem autenticação.
+# On a boot with an empty PVC the entrypoint runs `initdb` and uses
+# `POSTGRES_USER`/`POSTGRES_PASSWORD` to create the superuser. With PGDATA already
+# populated those variables are ignored (the real password is in `pg_authid`), but
+# they must exist: without them a PVC recreated from scratch would fail loudly,
+# which is better than starting a database without authentication.
 #
-# O `DATABASE_URL` do bot aponta para cá com um role `roboteco` criado no script
-# do Secret — o superusuário abaixo não é o que o bot usa.
+# The bot's `DATABASE_URL` points here with a `roboteco` role created by the
+# Secret's script — the superuser below is not what the bot uses.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -34,8 +34,8 @@ spec:
   storageClassName: local-path
   resources:
     requests:
-      # O banco tem 9MB hoje. 5Gi é folga de anos: `command_usage` e
-      # `auth_session` são as únicas tabelas que crescem, e crescem devagar.
+      # The database holds 9MB today. 5Gi is years of slack: `command_usage` and
+      # `auth_session` are the only tables that grow, and they grow slowly.
       storage: 5Gi
 ---
 apiVersion: apps/v1
@@ -57,14 +57,14 @@ spec:
         app.kubernetes.io/name: postgres
     spec:
       securityContext:
-        # A imagem oficial roda como root para poder `chown` no PGDATA e depois
-        # `exec gosu postgres`. Não forçar UID aqui.
+        # The official image runs as root so it can `chown` PGDATA and then
+        # `exec gosu postgres`. Do not force a UID here.
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: postgres
-          # Mesma versão do `compose.prod.yaml`, para que dev e cluster não
-          # divirjam em comportamento de servidor.
+          # Same version as `compose.prod.yaml`, so dev and cluster do not
+          # diverge in server behaviour.
           image: postgres:18-alpine
           imagePullPolicy: IfNotPresent
           env:
@@ -77,18 +77,18 @@ spec:
                 secretKeyRef:
                   name: postgres
                   key: POSTGRES_PASSWORD
-            # Sem isto o Postgres usa o default da imagem
-            # (`/var/lib/postgresql`) e o volume em `.../data` ficaria fora do
-            # PVC.
+            # Without this Postgres uses the image default
+            # (`/var/lib/postgresql`) and the volume at `.../data` would fall
+            # outside the PVC.
             - name: PGDATA
               value: /var/lib/postgresql/data
           ports:
             - name: postgres
               containerPort: 5432
-          # `pg_isready` prova que o servidor aceita conexão, não que o dado
-          # certo está lá — um PGDATA vazio inicializado agora também responde
-          # ready. O que prova o dado é a migração do initContainer e o backup
-          # diário.
+          # `pg_isready` proves the server accepts a connection, not that the
+          # right data is there — a PGDATA initialised just now also answers
+          # ready. What proves the data is the initContainer migration and the
+          # daily backup.
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", "roboteco", "-d", "roboteco"]
@@ -128,8 +128,8 @@ spec:
   selector:
     app.kubernetes.io/name: postgres
   ports:
-    # `name: postgres` porque o kube-proxy casa Service e EndpointSlice por
-    # NOME de porta. É o mesmo nome que o `DATABASE_URL` do bot espera resolver.
+    # `name: postgres` because kube-proxy matches Service and EndpointSlice by
+    # port NAME. It is the same name the bot's `DATABASE_URL` expects to resolve.
     - name: postgres
       port: 5432
       targetPort: postgres

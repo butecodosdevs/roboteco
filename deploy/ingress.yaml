@@ -1,31 +1,33 @@
-# Ingress `roboteco` — o painel em `roboteco.giomartins.dev`.
+# Ingress `roboteco` — the panel at `roboteco.giomartins.dev`.
 #
-# ## Por que precisa de Ingress, e não só ClusterIP
+# ## Why it needs an Ingress and not just ClusterIP
 #
-# O painel é uma UI de browser. ClusterIP só existe dentro da rede do cluster, e
-# ninguém vai fazer `kubectl port-forward` para administrar o bot no dia a dia.
-# O NIC já é dono da :80 pública (`hostNetwork`), e o Cloudflare termina o TLS na
-# borda — o mesmo caminho de todo host do `giomartins.dev`.
+# The panel is a browser UI. ClusterIP only exists inside the cluster network, and
+# nobody is going to `kubectl port-forward` to administer the bot day to day. The
+# NIC already owns the public :80 (`hostNetwork`), and Cloudflare terminates TLS at
+# the edge — the same path as every `giomartins.dev` host.
 #
-# ## Por que SEM `nginx.org/websocket-services`
+# ## Why NO `nginx.org/websocket-services`
 #
-# O painel é HTTP puro: as páginas são `fetch` curto e o login é um redirect do
-# Discord. A annotation emite `Connection $connection_upgrade`, cujo map global do
-# NIC resolve para `close` em request que não é upgrade — foi o que produzia 400
-# intermitente no 9router. Aqui não há SSE nem WS, então ela só custaria.
+# The panel is plain HTTP: the pages are short `fetch` calls and login is a Discord
+# redirect. The annotation emits `Connection $connection_upgrade`, whose NIC global
+# map resolves to `close` on a request that is not an upgrade — that is what
+# produced intermittent 400s on 9router. There is no SSE and no WS here, so it
+# would only cost.
 #
-# ## Por que o corpo é limitado
+# ## Why the body is limited
 #
-# O maior corpo que o painel manda é a lista de e-mails da allowlist: dezenas de
-# bytes. O default do NIC (1m) já é folgado; declarar `client-max-body-size` seria
-# uma linha para uma regra que não precisa existir.
+# The largest body the panel sends is the allowlist's email list: dozens of bytes.
+# The NIC default (1m) is already ample; declaring `client-max-body-size` would be
+# a line for a rule that does not need to exist.
 #
-# ## Cloudflare Access: NÃO
+# ## Cloudflare Access: NO
 #
-# O painel já tem login próprio (Discord via better-auth) e uma allowlist checada
-# a cada request. Pôr o Access na frente criaria dois redirects de login em
-# sequência — o segundo nunca fecha, como aconteceu com o `relay`. O host entra em
-# `excluded_hostnames` (`infra/terraform/variables.tf`), com o porquê na linha.
+# The panel already has its own login (Discord via better-auth) and an allowlist
+# checked on every request. Putting Access in front would create two login
+# redirects in a row — the second never closes, as happened with `relay`. The host
+# goes into `excluded_hostnames` (`infra/terraform/variables.tf`), with the reason
+# on the line.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
