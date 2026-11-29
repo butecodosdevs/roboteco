@@ -70,8 +70,15 @@ jobs:
           git fetch --no-tags origin "${{ github.base_ref }}"
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
             -- services/political-compass)
-          [ -n "$changed" ] && echo "run=true" >> "$GITHUB_OUTPUT" \
-            || { echo "run=false" >> "$GITHUB_OUTPUT"; echo "no compass change"; }
+          # `if`, not `[ -n ] && ... ||`: with `&&`/`||` a failure inside the first
+          # branch (the `>>` redirection, say) would run the "no compass change"
+          # branch too and report the wrong thing. shellcheck SC2015.
+          if [ -n "$changed" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "no compass change"
+          fi
 
       - name: Does this change touch anything but the front?
         id: check
