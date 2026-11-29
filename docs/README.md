@@ -7,6 +7,7 @@ Each concept page has the same shape: **what it is**, **what it's for**, **how i
 - [Getting started](getting-started.md): requirements, Discord app setup, environment variables, scripts.
 - [Architecture](architecture.md): how the pieces fit, and what happens on a slash command.
 - [Running in production](operations/production.md): Docker image, releases, logs, Sentry, health, backups, data lifecycle.
+- [Pull requests](operations/pull-requests.md): the body a reviewer can act on, and the bug-fix write-up [PR #29](https://github.com/butecodosdevs/roboteco/pull/29) is the shape to copy.
 
 ## Concepts
 
@@ -56,4 +57,5 @@ Each concept page has the same shape: **what it is**, **what it's for**, **how i
 | Limit how often a command can be used | [Commands → cooldowns](concepts/commands.md#cooldowns) |
 | Store new user or server data | [Privacy → module hooks](examples/privacy.md#module-hooks) |
 | Deploy, back up or restore | [Production](operations/production.md) |
+| Write a PR body | [Pull requests](operations/pull-requests.md) |
 | Understand a lint error | [Structure rules](concepts/structure-rules.md#how-it-works) |
