@@ -3,14 +3,18 @@ name: ci
 # GitHub-hosted runners only: the repository is public, so a fork PR runs a
 # stranger's code, and a hosted runner holds no credentials.
 #
-# This is the ONLY workflow a PR triggers. `cd.yml` used to also build the image
-# on a PR; it no longer does, so a PR gets exactly one check — `test`, the one the
-# ruleset requires. The Dockerfile's own mistakes surface on `main`, where a red
-# `cd` publishes nothing and production stays on the previous image.
+# A PR gets up to two checks, both required by the `main protect` ruleset:
+# `test` (this file) and `fe-test` (`fe-ci.yml`). Which one has work is decided
+# **inside each job**, never by a `paths` filter on the trigger — a workflow
+# skipped by path filtering leaves its required check Pending and the PR can
+# never merge. A skipped *job* reports Success.
+#
+# `cd.yml` no longer builds on a PR: the Dockerfile's mistakes surface on `main`,
+# where a red `cd` publishes nothing and production stays on the previous image.
 
 on:
-  # No `paths-ignore` here: `test` is a required status check, so a PR that
-  # touches only `deploy/` must still run it or the PR can never merge.
+  # No `paths`/`paths-ignore` here, for the reason above: `test` is required, so
+  # every PR must reach this workflow and let the `scope` step decide.
   pull_request:
   push:
     branches: [main]
@@ -19,9 +23,15 @@ on:
     # for it would mean: the deploy workflow commits the digest -> this
     # workflow runs -> `cd.yml` fires on its success -> new build -> new
     # digest -> another commit. The loop is only broken by not triggering here.
+    #
+    # `front/` is `fe-ci`'s business and `web/` is `fe-cd`'s own build output.
+    # Without these two, every front-only commit would also rebuild the bot image
+    # for a bot that did not change.
     paths-ignore:
       - 'deploy/**'
       - 'kustomization.yaml'
+      - 'front/**'
+      - 'web/**'
 
 permissions:
   contents: read
@@ -31,7 +41,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Answers "is there anything here for the bot suite?" so `test` can be skipped
+  # (which reports Success) instead of never running (which leaves it Pending and
+  # blocks the PR forever). Cheaper than starting the Postgres/Valkey services to
+  # find out there is nothing to test.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Does this change touch anything but the front?
+        id: check
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            # A push to `main` already had the front paths filtered out of the
+            # trigger, so if this runs at all there is bot work.
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          # Files outside front/ and web/: the bot's own code, its tests, its
+          # manifests. `deploy/` and `kustomization.yaml` still count, because the
+          # suite validates the kustomization.
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
+            -- . ':(exclude)front/**' ':(exclude)web/**')
+          if [ -n "$changed" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "front-only change; the bot suite has nothing to check"
+          fi
+
   test:
+    needs: scope
+    if: needs.scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
