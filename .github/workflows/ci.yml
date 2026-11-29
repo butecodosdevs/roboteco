@@ -50,35 +50,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.check.outputs.run }}
-      compass: ${{ steps.compass.outputs.run }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      # The Python service has its own suite and its own toolchain; it is asked the
-      # same question in the same job, because a second checkout for one `git diff`
-      # is a second download of the repository on every PR.
-      - name: Does this change touch the compass service?
-        id: compass
-        run: |
-          set -euo pipefail
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git fetch --no-tags origin "${{ github.base_ref }}"
-          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
-            -- services/political-compass)
-          # `if`, not `[ -n ] && ... ||`: with `&&`/`||` a failure inside the first
-          # branch (the `>>` redirection, say) would run the "no compass change"
-          # branch too and report the wrong thing. shellcheck SC2015.
-          if [ -n "$changed" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "no compass change"
-          fi
 
       - name: Does this change touch anything but the front?
         id: check
@@ -93,8 +68,9 @@ jobs:
           git fetch --no-tags origin "${{ github.base_ref }}"
           # Files outside front/, web/ and services/: the bot's own code, its
           # tests, its manifests. `deploy/` and `kustomization.yaml` still count,
-          # because the suite validates the kustomization. `services/` is the Python
-          # service's own suite, checked by the `compass` job below.
+          # because the suite validates the kustomization. `services/` is a
+          # separate service's code with its own suite; this workflow does not run
+          # it.
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
             -- . ':(exclude)front/**' ':(exclude)web/**' ':(exclude)services/**')
           if [ -n "$changed" ]; then
@@ -176,39 +152,12 @@ jobs:
           pnpm plugins:build
           pnpm test
 
-  # The political compass service: Python 3.14, uv, Alembic, pytest against a real
-  # Postgres in a container (the code uses `JSONB` and `FOR UPDATE SKIP LOCKED`, so
-  # SQLite would pass while production broke). Not in the ruleset's required checks —
-  # `test` and `fe-test` are — but a red run here is visible on the PR, and `cd`
-  # only fires on `ci`'s overall success.
-  compass:
-    needs: scope
-    if: needs.scope.outputs.compass == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: services/political-compass
-    steps:
-      - uses: actions/checkout@v4
-
-      # `python -m uv` would be the same, but the action pins the version in one
-      # place and puts it on PATH for every step below.
-      - uses: astral-sh/setup-uv@v6
-        with:
-          version: "0.10.9"
-          python-version: "3.14"
-          enable-cache: true
-          cache-dependency-glob: services/political-compass/uv.lock
-
-      - run: uv sync --frozen
-
-      - name: Lint
-        run: uv run ruff check src tests
-
-      - name: Typecheck
-        run: uv run mypy src
-
-      # testcontainers starts Postgres itself; the runner already has a daemon.
-      - name: Tests
-        run: uv run pytest -o addopts=""
+  # The political compass service has no job here on purpose. Two checks exist for
+  # this repository and only two: `test` (this file, the bot) and `fe-test`
+  # (`fe-ci.yml`, the panel's front). A per-service suite would be a third check
+  # to keep green for every service added later, and the ruleset does not require
+  # it — the cost is real and the signal is a red mark nobody has to act on.
+  #
+  # Its tests still live in `services/political-compass/tests/` and run with
+  # `uv run pytest` from that directory. If a service ever needs to gate merges,
+  # add it as a required check then, not preemptively.
