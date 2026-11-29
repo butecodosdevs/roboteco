@@ -1,0 +1,146 @@
+{
+  "bg": {
+    "base": {
+      "$type": "color",
+      "$value": "#09090B"
+    },
+    "surface": {
+      "$type": "color",
+      "$value": "#111113"
+    },
+    "raised": {
+      "$type": "color",
+      "$value": "#18181B"
+    },
+    "hover": {
+      "$type": "color",
+      "$value": "#1F1F23"
+    },
+    "inset": {
+      "$type": "color",
+      "$value": "#0C0C0E"
+    }
+  },
+  "border": {
+    "default": {
+      "$type": "color",
+      "$value": "#232327"
+    },
+    "strong": {
+      "$type": "color",
+      "$value": "#34343A"
+    }
+  },
+  "text": {
+    "default": {
+      "$type": "color",
+      "$value": "#FAFAFA"
+    },
+    "muted": {
+      "$type": "color",
+      "$value": "#A1A1AA"
+    },
+    "subtle": {
+      "$type": "color",
+      "$value": "#8B8B94"
+    }
+  },
+  "action": {
+    "primary": {
+      "$type": "color",
+      "$value": "#FAFAFA"
+    },
+    "primary-hover": {
+      "$type": "color",
+      "$value": "#E4E4E7"
+    },
+    "on-primary": {
+      "$type": "color",
+      "$value": "#09090B"
+    }
+  },
+  "brand": {
+    "orange": {
+      "$type": "color",
+      "$value": "#FE8B01"
+    },
+    "orange-text": {
+      "$type": "color",
+      "$value": "#FF9A1F"
+    },
+    "orange-subtle": {
+      "$type": "color",
+      "$value": "#2A1A08"
+    }
+  },
+  "focus": {
+    "ring": {
+      "$type": "color",
+      "$value": "#FE8B01"
+    }
+  },
+  "status": {
+    "success": {
+      "$type": "color",
+      "$value": "#4ADE80"
+    },
+    "success-subtle": {
+      "$type": "color",
+      "$value": "#0D2417"
+    },
+    "warning": {
+      "$type": "color",
+      "$value": "#FACC15"
+    },
+    "warning-subtle": {
+      "$type": "color",
+      "$value": "#2A2306"
+    },
+    "danger": {
+      "$type": "color",
+      "$value": "#F87171"
+    },
+    "danger-subtle": {
+      "$type": "color",
+      "$value": "#2E1111"
+    },
+    "info": {
+      "$type": "color",
+      "$value": "#60A5FA"
+    },
+    "info-subtle": {
+      "$type": "color",
+      "$value": "#0E1C2F"
+    }
+  },
+  "chart": {
+    "highlight": {
+      "$type": "color",
+      "$value": "#FE8B01"
+    },
+    "context": {
+      "$type": "color",
+      "$value": "#52525B"
+    },
+    "context-soft": {
+      "$type": "color",
+      "$value": "#2E2E33"
+    },
+    "series-2": {
+      "$type": "color",
+      "$value": "#60A5FA"
+    },
+    "series-3": {
+      "$type": "color",
+      "$value": "#2DD4BF"
+    },
+    "grid": {
+      "$type": "color",
+      "$value": "#1C1C20"
+    },
+    "axis": {
+      "$type": "color",
+      "$value": "#8B8B94"
+    }
+  }
+}
