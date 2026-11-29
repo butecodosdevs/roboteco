@@ -1,6 +1,8 @@
 # Design system
 
-The visual source of truth for the staff panel: the overview dashboard and the bot controls. Nothing here is code the bot runs. It is the reference the panel front end (`front/`, `web/`) should follow so every screen looks and behaves the same.
+The visual source of truth for the staff panel: the overview dashboard and the bot controls. Nothing here is code the bot runs. It is the reference the panel front end follows so every screen looks and behaves the same.
+
+- **See it running:** open `design/example/index.html` (dashboard) and `design/example/components.html` in a browser, served from the `design/` folder (for example `python3 -m http.server -d design`, then `http://localhost:8000/example/`). The sun button switches dark and light.
 
 ![Staff dashboard, dark theme](screenshots/dashboard-dark.png)
 
@@ -11,9 +13,11 @@ The visual source of truth for the staff panel: the overview dashboard and the b
 | `buteco-design-system.fig` | The design file. Made in OpenPencil, a free design editor; open it there. |
 | `tokens/Theme/Dark.json`, `tokens/Theme/Light.json` | Colors for each theme, in the [W3C design tokens format](https://www.designtokens.org/) (DTCG). |
 | `tokens/Scale/Default.json` | Spacing and corner radius scale. |
-| `tokens/gen.py` | Generates the three token files. Edit the values here, then run `python3 design/tokens/gen.py`. |
+| `tokens/tokens.css` | The same tokens as CSS variables, dark by default, light by system setting or `data-theme` on `<html>`. This is the file a front end imports. |
+| `tokens/gen.py` | Generates the JSON files and `tokens.css`. Edit the values here, then run `python3 design/tokens/gen.py`. |
+| `example/` | The dashboard and the components in plain HTML and CSS, built only from `tokens.css`. |
 | `assets/` | The logo as SVG and PNG. |
-| `screenshots/` | Exports of each page of the design file. |
+| `screenshots/` | Exports of the design file and of the example. |
 
 The design file has three pages:
 
@@ -27,13 +31,19 @@ The design file has three pages:
 
 **Before handing a screen over.** Run OpenPencil's lint on the color-contrast, min-text-size, consistent-spacing, consistent-radius, no-hardcoded-colors and no-default-names rules. The answer must be 0. All three pages pass today.
 
-**Writing the front end.** Map each token to a CSS variable (`--bg-base`, `--text-muted`, `--chart-highlight`…) with one block per theme, and each component to its shadcn/ui counterpart. Use the variables, never a raw hex value: a hex value breaks the light theme.
+**Writing the front end.** Start from `example/`. `example/panel.css` uses the class names and the short variable names the roboteco panel already uses (`.card`, `.metric`, `.btn.pri`, `.tag.warn`, `--bg`, `--surface`, `--text-2`…), pointed at the tokens by a small bridge block at the top. Copy the HTML of a component and change only the text. Use the variables, never a raw hex value: a hex value breaks the light theme.
+
+## Applying it to the panel
+
+1. Import `design/tokens/tokens.css` from the panel's stylesheet (or copy it next to it).
+2. Replace the panel's `:root` color blocks with the bridge block at the top of `example/panel.css`. The panel keeps its variable and class names.
+3. Port the rules that changed (buttons, KPI, tags, charts) from `example/panel.css`.
 
 ## Continuing the work
 
 1. Open `design/buteco-design-system.fig` in the OpenPencil app.
 2. To work with an AI agent (Claude Code or another MCP client), connect it to the OpenPencil MCP server. With the app open, the agent can read and edit the file.
-3. Save, run the lint above, and open a pull request with the updated `.fig` and new screenshots.
+3. Save, run the lint above, export new screenshots to `design/screenshots/`, and open a pull request.
 
 Keep in mind:
 
@@ -89,5 +99,9 @@ Actions/Button (Primary, Secondary, Ghost, Destructive × SM, MD, LG) · Actions
 ## Known limits
 
 - The figures on the dashboard (members, messages, queue) are made up to show the layout. They are not real server data.
-- The design is desktop only (1440 px wide). Mobile and the other menu pages (Moderation, Members, Engagement, Events, Jobs, Modules, Commands, Logs, Health) are not drawn yet.
+- The design file is desktop only (1440 px wide); the example adapts down to phone width. Mobile and the other menu pages (Moderation, Members, Engagement, Events, Jobs, Modules, Commands, Logs, Health) are not drawn yet.
 - The lint's accessibility preset asks for 44 px touch targets, a mobile and AAA level. Controls meet the WCAG 2.2 AA minimum of 24 px.
+
+## Credits
+
+Icons from [Lucide](https://lucide.dev) (ISC license). Fonts: [Geist and Geist Mono](https://vercel.com/font) (SIL Open Font License).

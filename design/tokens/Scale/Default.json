@@ -1,5 +1,9 @@
 {
   "radius": {
+    "xs": {
+      "$type": "number",
+      "$value": 4
+    },
     "sm": {
       "$type": "number",
       "$value": 6
