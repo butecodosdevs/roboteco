@@ -145,6 +145,39 @@ jobs:
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "$APP -> $digest"
 
+      # ## The prune, and why it is a step in the job and not a cron
+      #
+      # This dind is the SAME daemon the other repository (`gio-random-projects`)
+      # builds on: one `support/actions-runner` pod, one
+      # `actions-runner-dind` PVC. That repo's composite action prunes after
+      # every build; this workflow did not, so every roboteco build left its
+      # layers and its BuildKit cache behind. Measured on 2026-11-29: 651 build
+      # cache entries and 60 images, ~11.9Gi reclaimable, inside a 20Gi PVC —
+      # and the node's root disk at 81%.
+      #
+      # A CronJob pruning every N minutes was the alternative and it is worse:
+      # it cannot know when a build is running. `builder prune` mid-build throws
+      # away the cache the running build is filling, and `--volumes` can take
+      # the workspace of a live job. Here the prune runs on the daemon the job
+      # just used, after the push has returned a digest, so nothing is in use.
+      #
+      # `always()` because a failed build also leaves 500MB of cache behind, and
+      # the failure is already reported by the steps above. `|| true` because a
+      # prune that cannot run must not fail a build whose image is already
+      # published — the same reason the other repo's action has it.
+      - name: Prune what this build left behind
+        if: always()
+        run: |
+          set -uo pipefail
+          # `until=168h` keeps a week of BuildKit cache, which is what makes the
+          # next build of an unchanged Dockerfile fast. `image prune -f` removes
+          # only untagged layers; the `:latest` and `:$SHA` tags stay, and the
+          # manifest pins a digest anyway, so no deployed image depends on this
+          # daemon's copy.
+          docker builder prune -f --filter until=168h || true
+          docker image prune -f || true
+          docker system df || true
+
       # Deploy = write the digest into this repository's manifest and commit.
       # ArgoCD applies it. No PAT: the commit is pushed with a deploy key that
       # has write on this repository only.
