@@ -452,3 +452,12 @@ export const reactionRoles = pgTable(
     index('reaction_roles_guild_idx').on(table.guildId),
   ],
 );
+
+/** The last command list sent to Discord, per scope: `global` or the test server's id. */
+export const commandPublishes = pgTable('command_publishes', {
+  scope: text('scope').primaryKey(),
+  hash: text('hash').notNull(),
+  commands: integer('commands').notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

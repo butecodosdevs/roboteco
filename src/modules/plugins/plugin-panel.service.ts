@@ -1,12 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { Injectable, inject, isBuiltInCommand, type RegisteredCommand } from '@/core';
+import { Injectable, inject, isBuiltInCommand } from '@/core';
 import { PanelCatalogService } from '@/modules/panel/panel-catalog.service';
 import { PanelTogglesService } from '@/modules/panel/panel-toggles.service';
 import { PanelUsageService } from '@/modules/panel/panel-usage.service';
 import type { PluginSource } from './plugin-build.service';
 import { PluginBuildService } from './plugin-build.service';
-import { PluginDeployService } from './plugin-deploy.service';
 import type { LoadedPlugin } from './plugin-engine.service';
 import { PluginEngineService } from './plugin-engine.service';
 import { PluginManifestService } from './plugin-manifest.service';
@@ -69,7 +68,6 @@ export class PluginPanelService {
   private readonly state = inject(PluginStateService);
   private readonly engine = inject(PluginEngineService);
   private readonly manifests = inject(PluginManifestService);
-  private readonly deployer = inject(PluginDeployService);
   private readonly builder = inject(PluginBuildService);
   private readonly toggles = inject(PanelTogglesService);
   private readonly usage = inject(PanelUsageService);
@@ -193,19 +191,10 @@ export class PluginPanelService {
    * deleted from Discord. Turned-off commands stay in and answer that they are off.
    */
   async deploy(id?: string): Promise<PluginDeploy> {
-    const body: RegisteredCommand[] = [...this.catalog.commands()];
-    let plugin: number | null = null;
-    for (const loaded of this.registry.all()) {
-      const specs: RegisteredCommand[] = [
-        ...loaded.commands.map((spec): RegisteredCommand => this.manifests.toCommandJSON(spec)),
-        ...loaded.contextMenus.map(
-          (spec): RegisteredCommand => this.manifests.toContextMenuJSON(spec),
-        ),
-      ];
-      body.push(...specs);
-      if (loaded.id === id) plugin = specs.length;
-    }
-    if (id && plugin === null) throw new Error(`not_loaded: ${id}`);
-    return { ...(await this.deployer.deploy(body)), plugin };
+    const loaded = id ? this.registry.get(id) : undefined;
+    if (id && !loaded) throw new Error(`not_loaded: ${id}`);
+    const published = await this.catalog.publish();
+    const plugin = loaded ? loaded.commands.length + loaded.contextMenus.length : null;
+    return { commands: published.commands, guild: published.scope, plugin };
   }
 }

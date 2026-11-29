@@ -27,8 +27,21 @@ export interface OnReady {
 }
 
 export interface OnCommandDeploy {
-  /** Slash commands this module registers at deploy time on top of its decorated ones. */
-  deployCommands(builtIn: ReadonlySet<string>): Promise<RESTPostAPIApplicationCommandsJSONBody[]>;
+  /**
+   * Commands this module adds to every publish on top of its decorated ones. `guildId` is the
+   * server a guild-scoped publish replaces, or null for a global one.
+   */
+  deployCommands(
+    builtIn: ReadonlySet<string>,
+    guildId: string | null,
+  ): Promise<RESTPostAPIApplicationCommandsJSONBody[]>;
+  /** What Discord registered, with ids, after a publish succeeded. */
+  onCommandsPublished?(registered: PublishedCommand[], guildId: string | null): Promise<void>;
+}
+
+export interface PublishedCommand {
+  id: string;
+  name: string;
 }
 
 export interface OnGuildRemove {

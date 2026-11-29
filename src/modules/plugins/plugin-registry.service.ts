@@ -53,6 +53,7 @@ export class PluginRegistryService {
   private readonly menus = new Map<string, PluginMenuEntry>();
   /** Why a definition that is on disk did not become a loaded plugin, for the panel card. */
   private readonly failed = new Map<string, string>();
+  private live = false;
 
   async definitions(path = registryPath): Promise<PluginEntry[]> {
     const raw = await readFile(path, 'utf8').catch(() => null);
@@ -67,6 +68,7 @@ export class PluginRegistryService {
     reserved: (name: string) => boolean = isBuiltInCommand,
   ): Promise<void> {
     this.failed.clear();
+    this.live = true;
     const raw = await readFile(path, 'utf8').catch(() => null);
     if (raw === null) {
       logger.warn({ registry: path }, 'Plugin registry not found; check PLUGIN_REGISTRY');
@@ -148,6 +150,11 @@ export class PluginRegistryService {
     return this.loaded.get(id);
   }
 
+  /** True between `loadAll` and `unloadAll`, so a publish knows whether to load plugins itself. */
+  isLive(): boolean {
+    return this.live;
+  }
+
   all(): LoadedPlugin[] {
     return [...this.loaded.values()];
   }
@@ -157,5 +164,6 @@ export class PluginRegistryService {
     this.loaded.clear();
     this.commands.clear();
     this.menus.clear();
+    this.live = false;
   }
 }
