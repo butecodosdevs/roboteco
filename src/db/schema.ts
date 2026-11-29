@@ -453,7 +453,7 @@ export const reactionRoles = pgTable(
   ],
 );
 
-/** The last command list sent to Discord, per scope: `global` or the test server's id. */
+/** The last command list sent to Discord, per `<application id>:<global or test server id>`. */
 export const commandPublishes = pgTable('command_publishes', {
   scope: text('scope').primaryKey(),
   hash: text('hash').notNull(),

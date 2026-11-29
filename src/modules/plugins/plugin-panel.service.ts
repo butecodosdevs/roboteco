@@ -66,6 +66,7 @@ export interface PluginDeploy {
 export class PluginPanelService {
   private readonly registry = inject(PluginRegistryService);
   private readonly state = inject(PluginStateService);
+  private toggling: Promise<unknown> = Promise.resolve();
   private readonly engine = inject(PluginEngineService);
   private readonly manifests = inject(PluginManifestService);
   private readonly builder = inject(PluginBuildService);
@@ -164,7 +165,18 @@ export class PluginPanelService {
    * purpose: they live in the reviewed registry, and the panel has no route that writes them.
    * Both directions publish, so "activated" and "in Discord" cannot drift apart.
    */
-  async update(id: string, changes: { enabled?: boolean }): Promise<PluginDeploy> {
+  update(id: string, changes: { enabled?: boolean }): Promise<PluginDeploy> {
+    // One toggle at a time: a reload in the middle of another toggle's publish would send a list
+    // missing the plugins still loading.
+    const run = this.toggling.then(() => this.setPluginEnabled(id, changes));
+    this.toggling = run.catch(() => undefined);
+    return run;
+  }
+
+  private async setPluginEnabled(
+    id: string,
+    changes: { enabled?: boolean },
+  ): Promise<PluginDeploy> {
     const definitions = await this.registry.definitions();
     const current = definitions.find((definition) => definition.id === id);
     if (!current) throw new Error(`not_in_registry: ${id}`);

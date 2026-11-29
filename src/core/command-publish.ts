@@ -38,7 +38,7 @@ export async function commandSet(
     body.push(...((await instance.deployCommands?.(builtIn, guildId)) ?? []));
   }
   // Discord ignores the order, so sorting keeps the hash from depending on module load order.
-  return body.sort((a, b) => key(a).localeCompare(key(b)));
+  return body.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
 const key = (command: RESTPostAPIApplicationCommandsJSONBody) =>
@@ -73,6 +73,8 @@ export async function publishCommands(
 ): Promise<PublishResult> {
   const guildId = options.guildId === undefined ? (config.guildId ?? null) : options.guildId;
   const scope = guildId ?? 'global';
+  // Per bot too: two applications sharing a database and a test server each need their own list.
+  const row = `${config.clientId}:${scope}`;
   const body = await commandSet(app, guildId);
   const hash = hashCommands(body);
 
@@ -80,7 +82,7 @@ export async function publishCommands(
     const [last] = await db
       .select({ hash: publishes.hash })
       .from(publishes)
-      .where(eq(publishes.scope, scope));
+      .where(eq(publishes.scope, row));
     if (last?.hash === hash) return { published: false, commands: body.length, scope };
   }
 
@@ -97,7 +99,7 @@ export async function publishCommands(
   const publishedAt = new Date();
   await db
     .insert(publishes)
-    .values({ scope, hash, commands: body.length, publishedAt })
+    .values({ scope: row, hash, commands: body.length, publishedAt })
     .onConflictDoUpdate({
       target: publishes.scope,
       set: { hash, commands: body.length, publishedAt },

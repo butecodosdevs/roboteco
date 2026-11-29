@@ -42,6 +42,8 @@ export interface OnCommandDeploy {
 export interface PublishedCommand {
   id: string;
   name: string;
+  /** 1 for slash commands; context menus can share a slash command's name. */
+  type?: number;
 }
 
 export interface OnGuildRemove {

@@ -191,13 +191,13 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
         reportError(error, { module: name }, 'onReady failed');
       }
     }
+    jobs.start(ready);
     // After onReady, so plugins the panel turned on are loaded and part of the list.
     await publishCommands(app, { onlyIfChanged: true })
       .then((result) =>
         logger.info(result, result.published ? 'Commands published' : 'Commands unchanged'),
       )
       .catch((error) => reportError(error, {}, 'Command sync failed'));
-    jobs.start(ready);
     logger.info(
       { user: ready.user.tag, modules: app.modules.length, guilds: ready.guilds.cache.size },
       'Logged in',

@@ -48,10 +48,13 @@ export class CustomCommandsService {
   }
 
   /** Keeps the stored id in step with Discord after a publish; `remove` deletes by it. */
-  async rememberIds(guildId: string, registered: { id: string; name: string }[]): Promise<void> {
+  async rememberIds(
+    guildId: string,
+    registered: { id: string; name: string; type?: number }[],
+  ): Promise<void> {
     const saved = new Set((await this.list(guildId)).map((command) => command.name));
-    for (const { id, name } of registered) {
-      if (!saved.has(name)) continue;
+    for (const { id, name, type } of registered) {
+      if (!saved.has(name) || (type ?? 1) !== 1) continue;
       await db.update(commands).set({ commandId: id }).where(byName(guildId, name));
     }
   }

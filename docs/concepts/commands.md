@@ -37,6 +37,8 @@ Discord only offers commands that were published to it, and a publish replaces t
 
 A failed publish is not recorded, so the next boot tries again.
 
+The hash only knows what this code published. If the list in Discord was changed some other way (rolling back to a release older than this feature, deleting commands in the Developer Portal), run `pnpm deploy-commands` once: it always publishes, and records the hash.
+
 ## Cooldowns
 
 `cooldown: seconds` on `@Command` (or the second argument of `@Subcommand` and of the context menu decorators) limits each member to one use per period. Further uses get a translated "you can use this again in …" reply instead of running `execute`. Use it on anything that posts publicly or writes data:

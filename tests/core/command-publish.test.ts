@@ -3,6 +3,7 @@ import { after, test } from 'node:test';
 import { SlashCommandBuilder } from 'discord.js';
 import { eq, inArray } from 'drizzle-orm';
 import { closeCache } from '@/cache';
+import { config } from '@/config';
 import { Command, Module, publishCommands, resolveApp } from '@/core';
 import { closeDb, db, schema } from '@/db';
 import { CustomCommandsModule } from '@/modules/custom-commands/custom-commands.module';
@@ -11,7 +12,8 @@ import { uniqueGuildId } from '../plugins/fakes';
 const scopes: string[] = [];
 
 after(async () => {
-  await db.delete(schema.commandPublishes).where(inArray(schema.commandPublishes.scope, scopes));
+  const rows = scopes.map((id) => `${config.clientId}:${id}`);
+  await db.delete(schema.commandPublishes).where(inArray(schema.commandPublishes.scope, rows));
   await db.delete(schema.customCommands).where(inArray(schema.customCommands.guildId, scopes));
   await closeDb();
   await closeCache();
@@ -54,7 +56,13 @@ function fakeDiscord(fail = false) {
         if (fail) throw new Error('503 Service Unavailable');
         const body = (options?.body ?? []) as { name: string }[];
         puts.push({ route, names: body.map((command) => command.name) });
-        return body.map((command, index) => ({ id: `${route}:${index}`, name: command.name }));
+        const registered = body.map((command, index) => ({
+          id: `${route}:${index}`,
+          name: command.name,
+          type: 1,
+        }));
+        // Discord lets a context menu share a slash command's name; its id must not be taken.
+        return [...registered, { id: `${route}:menu`, name: 'rules', type: 3 }];
       },
     } as any,
   };
@@ -105,7 +113,7 @@ test('a failed publish is not recorded, so the next boot tries again', async () 
   const [row] = await db
     .select()
     .from(schema.commandPublishes)
-    .where(eq(schema.commandPublishes.scope, guildId));
+    .where(eq(schema.commandPublishes.scope, `${config.clientId}:${guildId}`));
   assert.equal(row, undefined, 'nothing claims the list reached Discord');
 
   const discord = fakeDiscord();
