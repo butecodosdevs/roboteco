@@ -295,3 +295,39 @@ test('a role gaining many permissions is summed up in the line and listed behind
     assert.ok(details.includes(name(flag)), `${flag} is listed`);
   }
 });
+
+test("erasing a member's data drops the details that name them, and only those", async () => {
+  const member = (id: string, allow: bigint[]) => ({
+    ...overwrite(id, allow),
+    type: OverwriteType.Member,
+  });
+  const rows = (guildId: string) =>
+    db.select().from(schema.logDetails).where(eq(schema.logDetails.guildId, guildId));
+
+  const { guild } = await guildIn();
+  const other = (await guildIn()).guild;
+  for (const where of [guild, other]) {
+    await service.channelUpdated(
+      channel(where, {}, [member('900000000000000001', [])]),
+      channel(where, {}, [member('900000000000000001', [PermissionFlagsBits.SendMessages])]),
+    );
+  }
+  // A role can have the same id; its mention is <@&id>, which is not the member.
+  await service.channelUpdated(
+    channel(guild, {}, [overwrite('900000000000000001', [])]),
+    channel(guild, {}, [overwrite('900000000000000001', [PermissionFlagsBits.SendMessages])]),
+  );
+  assert.equal((await rows(guild.id)).length, 2);
+
+  await new LogsModule().onUserErase('900000000000000001', guild.id);
+  const left = await rows(guild.id);
+  assert.equal(left.length, 1, 'the member entry is gone');
+  assert.ok(
+    JSON.stringify(left[0]?.sections).includes('<@&900000000000000001>'),
+    'the role entry stays',
+  );
+  assert.equal((await rows(other.id)).length, 1, '/privacy forget is limited to its server');
+
+  await new LogsModule().onUserErase('900000000000000001');
+  assert.equal((await rows(other.id)).length, 0, '/privacy delete reaches every server');
+});

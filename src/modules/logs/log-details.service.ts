@@ -1,4 +1,4 @@
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, lt, or, sql } from 'drizzle-orm';
 import { Injectable } from '@/core';
 import { db, schema } from '@/db';
 
@@ -40,6 +40,17 @@ export class LogDetailsService {
 
   async purgeGuild(guildId: string): Promise<void> {
     await db.delete(table).where(eq(table.guildId, guildId));
+  }
+
+  /** Details that name the member, as a member overwrite does, are dropped whole. */
+  async purgeUser(userId: string, guildId?: string): Promise<void> {
+    // `<@id>` never matches a role's `<@&id>`, and a snowflake has no LIKE wildcards.
+    const mention = `%<@${userId}>%`;
+    const names = or(
+      sql`${table.title} like ${mention}`,
+      sql`${table.sections}::text like ${mention}`,
+    );
+    await db.delete(table).where(guildId ? and(names, eq(table.guildId, guildId)) : names);
   }
 
   async purgeExpired(now = new Date()): Promise<number> {

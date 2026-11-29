@@ -1,5 +1,12 @@
 import { GatewayIntentBits, Partials } from 'discord.js';
-import { ensureScheduled, inject, Module, type OnGuildRemove, type OnReady } from '@/core';
+import {
+  ensureScheduled,
+  inject,
+  Module,
+  type OnGuildRemove,
+  type OnReady,
+  type OnUserErase,
+} from '@/core';
 import { LogDetailsButton } from './components/log-details.button';
 import { ChannelCreateEvent } from './events/channel-create.event';
 import { ChannelDeleteEvent } from './events/channel-delete.event';
@@ -48,7 +55,7 @@ import { LogDetailsService } from './log-details.service';
     VoiceStateUpdateEvent,
   ],
 })
-export class LogsModule implements OnReady, OnGuildRemove {
+export class LogsModule implements OnReady, OnGuildRemove, OnUserErase {
   private readonly details = inject(LogDetailsService);
 
   onReady() {
@@ -57,5 +64,9 @@ export class LogsModule implements OnReady, OnGuildRemove {
 
   onGuildRemove(guildId: string) {
     return this.details.purgeGuild(guildId);
+  }
+
+  onUserErase(userId: string, guildId?: string) {
+    return this.details.purgeUser(userId, guildId);
   }
 }
