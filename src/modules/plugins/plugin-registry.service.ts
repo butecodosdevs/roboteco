@@ -1,4 +1,4 @@
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { config } from '@/config';
@@ -10,6 +10,7 @@ import type {
   PluginContextMenuSpec,
   PluginEvent,
 } from './plugin-manifest.service';
+import { PluginStateService } from './plugin-state.service';
 
 export interface PluginCommandEntry {
   plugin: LoadedPlugin;
@@ -23,13 +24,17 @@ export interface PluginMenuEntry {
 
 const menuKey = (type: 'user' | 'message', name: string) => `${type}:${name}`;
 
+/**
+ * What is installed, and with which permissions. Whether it *runs* is not here: `registry.json` is
+ * a file in the image, so a deploy replaced it along with any decision written into it. That is
+ * `PluginStateService`, on the volume, and a plugin the operator never touched is off — an install
+ * that arrives with a deploy does not start running without someone saying so.
+ */
 const registrySchema = z.object({
   plugins: z.array(
     z.object({
       id: z.string().regex(/^[a-z0-9-]{1,32}$/),
       wasm: z.string(),
-      /** `false` keeps the definition on disk but is not loaded at runtime. */
-      enabled: z.boolean().default(true),
       permissions: z.array(z.string()).default([]),
       allowedHosts: z.array(z.string()).optional(),
     }),
@@ -38,28 +43,25 @@ const registrySchema = z.object({
 
 export const registryPath = resolve(config.pluginRegistry);
 export type PluginDefinitionEntry = z.infer<typeof registrySchema>['plugins'][number];
+/** A definition plus the operator's decision; `enabled` defaults to off. */
+export type PluginEntry = PluginDefinitionEntry & { enabled: boolean };
 
 @Injectable()
 export class PluginRegistryService {
   private readonly engine = inject(PluginEngineService);
+  private readonly state = inject(PluginStateService);
   private readonly loaded = new Map<string, LoadedPlugin>();
   private readonly commands = new Map<string, PluginCommandEntry>();
   private readonly menus = new Map<string, PluginMenuEntry>();
   /** Why a definition that is on disk did not become a loaded plugin, for the panel card. */
   private readonly failed = new Map<string, string>();
 
-  async definitions(path = registryPath): Promise<PluginDefinitionEntry[]> {
+  async definitions(path = registryPath): Promise<PluginEntry[]> {
     const raw = await readFile(path, 'utf8').catch(() => null);
     if (!raw) return [];
-    return registrySchema.parse(JSON.parse(raw)).plugins;
-  }
-
-  /** Rewrites the registry atomically, so a crash never leaves half a JSON file. */
-  async save(definitions: PluginDefinitionEntry[], path = registryPath): Promise<void> {
-    const body = `${JSON.stringify({ plugins: definitions }, null, 2)}\n`;
-    const temporary = `${path}.tmp`;
-    await writeFile(temporary, body, 'utf8');
-    await rename(temporary, path);
+    return registrySchema
+      .parse(JSON.parse(raw))
+      .plugins.map((plugin) => ({ ...plugin, enabled: this.state.enabled(plugin.id) ?? false }));
   }
 
   async loadAll(
@@ -73,16 +75,14 @@ export class PluginRegistryService {
       return;
     }
     const { plugins } = registrySchema.parse(JSON.parse(raw));
-    // An empty registry is the default, so say so: otherwise plugin commands just never appear.
+    // An empty registry is a valid setup, so say so: otherwise plugin commands just never appear.
     if (plugins.length === 0) {
-      logger.info(
-        { registry: path },
-        'No plugins installed. To try the example, set PLUGIN_REGISTRY=plugins/registry.example.json and run pnpm plugins:build',
-      );
+      logger.info({ registry: path }, 'No plugins installed in the registry');
       return;
     }
     for (const definition of plugins) {
-      if (!definition.enabled) continue;
+      // Off unless the operator turned it on: a plugin arriving with a deploy starts stopped.
+      if (this.state.enabled(definition.id) !== true) continue;
       const wasm = resolve(path, '../..', definition.wasm);
       try {
         this.add(await this.engine.load({ ...definition, wasm }), reserved);

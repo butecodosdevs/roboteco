@@ -20,6 +20,7 @@ process.env.DISCORD_CLIENT_SECRET ??= 'check-client-secret';
 // Never touch the real panel/settings.json: this check edits the allowlist on purpose.
 process.env.ROBOTECO_SETTINGS_PATH = `${tmpdir()}/roboteco-panel-check-${process.pid}.json`;
 process.env.ROBOTECO_TOGGLES_PATH = `${tmpdir()}/roboteco-panel-toggles-${process.pid}.json`;
+process.env.ROBOTECO_PLUGIN_STATE_PATH = `${tmpdir()}/roboteco-panel-plugins-${process.pid}.json`;
 
 const { inject, panelGateway } = await import('@/core');
 const { startHttpServer } = await import('@/core/http');

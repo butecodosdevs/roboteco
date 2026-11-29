@@ -123,13 +123,13 @@ const DICT = {
     "usage.empty": "Nenhum comando rodou ainda. O gráfico começa a encher no primeiro uso.",
 
     "plug.usesTitle": "usos nos últimos 30 dias", "plug.off1": "{n} desligado", "plug.offN": "{n} desligados",
-    "plug.publish": "Publicar", "plug.activate": "Ativar", "plug.deactivate": "Inativar",
+    "plug.activate": "Ativar", "plug.deactivate": "Inativar",
     "plug.notLoaded": "o plugin não está carregado", "plug.error": "erro",
     "plug.source": "fonte em {dir}", "plug.autocomplete": "autocomplete",
 
     "pl.title": "Plugins",
-    "pl.lede": "O que está em plugins/registry.json e no disco. Ligar, desligar e publicar é por aqui; instalar e compilar é no repositório.",
-    "btn.reload": "Recarregar", "btn.publishAll": "Publicar no Discord",
+    "pl.lede": "O que está em plugins/registry.json e no disco. Ativar já publica no Discord; inativar tira os comandos na próxima vez que um plugin for ativado. Instalar e compilar é no repositório.",
+    "btn.reload": "Recarregar",
     "pl.empty": "Nenhum plugin no registry. Ponha um .wasm em plugins/dist e a entrada em plugins/registry.json.",
     "pl.install.title": "Como instalar",
     "pl.install.body": "O painel não recebe arquivos. Compile com pnpm plugins:build, ponha o .wasm em plugins/dist e a entrada em plugins/registry.json; depois clique em Recarregar. O formato está em docs/concepts/plugins.md.",
@@ -169,20 +169,20 @@ const DICT = {
     "ab.s2.t": "O login é do Discord, com allowlist",
     "ab.s2.d": "Better Auth guarda usuário e sessão nas tabelas auth_* do Postgres. Só os e-mails de PANEL_ALLOWED_EMAILS entram; o cookie dura 24 horas.",
     "ab.s3.t": "Os comandos vão para o Discord",
-    "ab.s3.d": "Publicar manda um PUT que substitui a lista do servidor. Entram os embutidos e os plugins carregados. Um comando desligado continua listado e responde que está desligado.",
+    "ab.s3.d": "Ativar um plugin manda um PUT que substitui a lista do servidor. Entram os embutidos e os plugins carregados. Um comando desligado continua listado e responde que está desligado.",
     "ab.s4.t": "Os dados caem no Postgres",
     "ab.s4.d": "Moderação, níveis, tickets, sorteios, feeds, lembretes: cada módulo tem sua tabela e o Drizzle versiona o schema.",
     "ab.s5.t": "O painel lê esse mesmo banco",
     "ab.s5.d": "As rotas /api/panel fazem SELECT. Com o bot fora do ar você vê o último estado gravado, não uma simulação.",
     "ab.s6.t": "Plugins são arquivos, não código no bot",
-    "ab.s6.d": "Um .wasm em plugins/dist com entrada em plugins/registry.json. Inativar só marca enabled: false. Instalar e compilar é no repositório.",
+    "ab.s6.d": "Um .wasm em plugins/dist com entrada em plugins/registry.json. Plugin novo chega inativo; ativar publica. Instalar e compilar é no repositório.",
     "ab.env.title": "Este processo", "ab.env.bot": "Bot", "ab.env.gateway": "Gateway",
     "ab.env.guilds": "Servidores", "ab.env.plugins": "Plugins", "ab.env.session": "Sessão",
     "ab.env.sessionDiscord": "login do Discord", "ab.env.sessionToken": "PANEL_TOKEN no header",
     "ab.write.title": "O que este painel escreve",
     "ab.write.body": "Três arquivos: panel/settings.json, panel/commands.json (comandos desligados) e enabled/permissions em plugins/registry.json. O banco é escrito só pelos comandos dentro do Discord.",
 
-    "guild.none": "sem servidor",
+    "guild.none": "sem servidor", "guild.pick": "Escolher servidor",
     "nogs.title": "Sem servidores", "nogs.lede": "O bot está no ar mas não entrou em nenhum servidor ainda.",
 
     "login.title": "Painel do roboteco", "login.sub": "Entre com sua conta do Discord.",
@@ -195,9 +195,9 @@ const DICT = {
     "login.denied": "esta conta do Discord não tem acesso a este painel.", "login.failed": "não entrou: {m}",
     "login.leaving": "Você saiu.", "login.bye": "Sair",
 
-    "toast.reloaded": "{n}", "toast.published": "{n} em {guild}", "toast.pluginPublished": "{id}: {n}, o resto foi mantido",
+    "toast.reloaded": "{n}",
     "toast.cmdOn": "/{c} ligado", "toast.cmdOff": "/{c} desligado — sai da próxima publicação",
-    "toast.plugOn": "{id}: ativado", "toast.plugOff": "{id}: inativado — os comandos saem na próxima publicação",
+    "toast.plugOn": "{id}: ativado, {n} no Discord", "toast.plugOff": "{id}: inativado",
     "toast.hosts": "{n} para {id}", "toast.fail": "falhou: {m}",
     "toast.nothing": "Nada mudou.", "toast.saved": "Salvo. Reinicie o bot para aplicar o que é lido na inicialização.",
     "toast.restarting": "Reiniciando — volte em alguns segundos",
@@ -278,13 +278,13 @@ const DICT = {
     "usage.empty": "No commands have run yet. The chart fills up on first use.",
 
     "plug.usesTitle": "uses in the last 30 days", "plug.off1": "{n} off", "plug.offN": "{n} off",
-    "plug.publish": "Publish", "plug.activate": "Enable", "plug.deactivate": "Disable",
+    "plug.activate": "Enable", "plug.deactivate": "Disable",
     "plug.notLoaded": "the plugin is not loaded", "plug.error": "error",
     "plug.source": "source in {dir}", "plug.autocomplete": "autocomplete",
 
     "pl.title": "Plugins",
-    "pl.lede": "What is in plugins/registry.json and on disk. Enable, disable and publish here; installing and building stay in the repo.",
-    "btn.reload": "Reload", "btn.publishAll": "Publish to Discord",
+    "pl.lede": "What is in plugins/registry.json and on disk. Enabling publishes to Discord; disabling drops the commands the next time a plugin is enabled. Installing and building stay in the repo.",
+    "btn.reload": "Reload",
     "pl.empty": "No plugins in the registry. Put a .wasm in plugins/dist and add the entry to plugins/registry.json.",
     "pl.install.title": "How to install",
     "pl.install.body": "The panel takes no uploads. Build with pnpm plugins:build, put the .wasm in plugins/dist and add the entry to plugins/registry.json, then click Reload. The format lives in docs/concepts/plugins.md.",
@@ -324,20 +324,20 @@ const DICT = {
     "ab.s2.t": "Sign-in is Discord, behind an allowlist",
     "ab.s2.d": "Better Auth stores user and session in the auth_* tables. Only PANEL_ALLOWED_EMAILS get in; the cookie lasts 24 hours.",
     "ab.s3.t": "Commands go to Discord",
-    "ab.s3.d": "Publishing sends a PUT that replaces the server list. Built-ins and loaded plugins go in. A turned-off command stays listed and answers that it is off.",
+    "ab.s3.d": "Enabling a plugin sends a PUT that replaces the server list. Built-ins and loaded plugins go in. A turned-off command stays listed and answers that it is off.",
     "ab.s4.t": "Data lands in Postgres",
     "ab.s4.d": "Moderation, levels, tickets, giveaways, feeds, reminders: each module owns its table and Drizzle versions the schema.",
     "ab.s5.t": "The panel reads that same database",
     "ab.s5.d": "/api/panel routes only run SELECTs. With the bot down you see the last stored state, not a simulation.",
     "ab.s6.t": "Plugins are files, not bot code",
-    "ab.s6.d": "A .wasm in plugins/dist with an entry in plugins/registry.json. Disabling only sets enabled: false. Installing and building stay in the repo.",
+    "ab.s6.d": "A .wasm in plugins/dist with an entry in plugins/registry.json. A new plugin arrives disabled; enabling publishes it. Installing and building stay in the repo.",
     "ab.env.title": "This process", "ab.env.bot": "Bot", "ab.env.gateway": "Gateway",
     "ab.env.guilds": "Servers", "ab.env.plugins": "Plugins", "ab.env.session": "Session",
     "ab.env.sessionDiscord": "Discord sign-in", "ab.env.sessionToken": "PANEL_TOKEN header",
     "ab.write.title": "What this panel writes",
     "ab.write.body": "Three files: panel/settings.json, panel/commands.json (disabled commands) and enabled/permissions in plugins/registry.json. The database is only written by commands inside Discord.",
 
-    "guild.none": "no server",
+    "guild.none": "no server", "guild.pick": "Choose server",
     "nogs.title": "No servers", "nogs.lede": "The bot is up but has not joined any server yet.",
 
     "login.title": "roboteco panel", "login.sub": "Sign in with your Discord account.",
@@ -350,9 +350,9 @@ const DICT = {
     "login.denied": "this Discord account has no access to this panel.", "login.failed": "sign-in failed: {m}",
     "login.leaving": "You signed out.", "login.bye": "Sign out",
 
-    "toast.reloaded": "{n}", "toast.published": "{n} in {guild}", "toast.pluginPublished": "{id}: {n}, the rest was kept",
+    "toast.reloaded": "{n}",
     "toast.cmdOn": "/{c} on", "toast.cmdOff": "/{c} off — dropped on next publish",
-    "toast.plugOn": "{id}: enabled", "toast.plugOff": "{id}: disabled — commands drop on next publish",
+    "toast.plugOn": "{id}: enabled, {n} in Discord", "toast.plugOff": "{id}: disabled",
     "toast.hosts": "{n} for {id}", "toast.fail": "failed: {m}",
     "toast.nothing": "Nothing changed.", "toast.saved": "Saved. Restart the bot to apply what is read at startup.",
     "toast.restarting": "Restarting — back in a few seconds",
@@ -433,13 +433,13 @@ const DICT = {
     "usage.empty": "尚无命令运行记录。首次使用后图中会出现数据。",
 
     "plug.usesTitle": "最近 30 天的使用次数", "plug.off1": "{n} 个已停用", "plug.offN": "{n} 个已停用",
-    "plug.publish": "发布", "plug.activate": "启用", "plug.deactivate": "停用",
+    "plug.activate": "启用", "plug.deactivate": "停用",
     "plug.notLoaded": "插件未加载", "plug.error": "错误",
     "plug.source": "源码位于 {dir}", "plug.autocomplete": "自动补全",
 
     "pl.title": "插件",
-    "pl.lede": "registry.json 和磁盘上的插件。在此启用、停用和发布；安装与编译在仓库中进行。",
-    "btn.reload": "重新加载", "btn.publishAll": "发布到 Discord",
+    "pl.lede": "registry.json 和磁盘上的插件。启用即发布到 Discord；停用会在下次启用插件时移除命令。安装与编译在仓库中进行。",
+    "btn.reload": "重新加载",
     "pl.empty": "registry 中没有插件。将 .wasm 放入 plugins/dist，并在 plugins/registry.json 中添加条目。",
     "pl.install.title": "如何安装",
     "pl.install.body": "面板不接受上传。用 pnpm plugins:build 编译，将 .wasm 放入 plugins/dist 并在 plugins/registry.json 中添加条目，然后点击重新加载。格式见 docs/concepts/plugins.md。",
@@ -479,20 +479,20 @@ const DICT = {
     "ab.s2.t": "登录使用 Discord，并带白名单",
     "ab.s2.d": "Better Auth 将用户和会话存入 auth_* 表。只有 PANEL_ALLOWED_EMAILS 中的邮箱可进入；Cookie 有效 24 小时。",
     "ab.s3.t": "命令发布到 Discord",
-    "ab.s3.d": "发布会发送 PUT 替换服务器的命令列表。内置命令和已加载插件都会发布。已关闭的命令仍会列出，并回复它已关闭。",
+    "ab.s3.d": "启用插件会发送 PUT 替换服务器的命令列表。内置命令和已加载插件都会发布。已关闭的命令仍会列出，并回复它已关闭。",
     "ab.s4.t": "数据写入 Postgres",
     "ab.s4.d": "管理、等级、工单、抽奖、订阅源、提醒：每个模块有自己的表，Drizzle 管理 schema 版本。",
     "ab.s5.t": "面板读取同一个数据库",
     "ab.s5.d": "/api/panel 路由只执行 SELECT。机器人下线时你看到的是最后一次存储的状态，不是模拟。",
     "ab.s6.t": "插件是文件，不是机器人代码",
-    "ab.s6.d": "plugins/dist 中的 .wasm 加 plugins/registry.json 条目。停用只写入 enabled: false。安装和编译在仓库中进行。",
+    "ab.s6.d": "plugins/dist 中的 .wasm 加 plugins/registry.json 条目。新插件默认停用；启用即发布。安装和编译在仓库中进行。",
     "ab.env.title": "当前进程", "ab.env.bot": "机器人", "ab.env.gateway": "网关",
     "ab.env.guilds": "服务器", "ab.env.plugins": "插件", "ab.env.session": "会话",
     "ab.env.sessionDiscord": "Discord 登录", "ab.env.sessionToken": "请求头 PANEL_TOKEN",
     "ab.write.title": "面板会写入什么",
     "ab.write.body": "三个文件：panel/settings.json、panel/commands.json（已停用命令）以及 plugins/registry.json 中的 enabled/permissions。数据库只由 Discord 内的命令写入。",
 
-    "guild.none": "无服务器",
+    "guild.none": "无服务器", "guild.pick": "选择服务器",
     "nogs.title": "没有服务器", "nogs.lede": "机器人已上线，但尚未加入任何服务器。",
 
     "login.title": "roboteco 面板", "login.sub": "使用 Discord 账号登录。",
@@ -505,9 +505,9 @@ const DICT = {
     "login.denied": "该 Discord 账号无权访问此面板。", "login.failed": "登录失败：{m}",
     "login.leaving": "已退出。", "login.bye": "退出",
 
-    "toast.reloaded": "{n}", "toast.published": "{n}，服务器 {guild}", "toast.pluginPublished": "{id}: {n}，其余保留",
+    "toast.reloaded": "{n}",
     "toast.cmdOn": "/{c} 已启用", "toast.cmdOff": "/{c} 已停用 —— 下次发布时移除",
-    "toast.plugOn": "{id}: 已启用", "toast.plugOff": "{id}: 已停用 —— 命令将在下次发布时移除",
+    "toast.plugOn": "{id}: 已启用，{n} 个已发布到 Discord", "toast.plugOff": "{id}: 已停用",
     "toast.hosts": "{n}，{id}", "toast.fail": "失败：{m}",
     "toast.nothing": "没有变化。", "toast.saved": "已保存。重启机器人后生效。",
     "toast.restarting": "正在重启 —— 几秒后回来",
@@ -654,7 +654,14 @@ function guildPicker() {
   const list = meta?.guilds ?? [];
   const g = list.find((x) => x.id === state.guild) ?? list[0];
   if (!g) return `<div class="guild"><div class="av">?</div>${esc(t("guild.none"))}</div>`;
-  return `<div class="guild"><div class="av">${g.icon ? `<img src="${esc(g.icon)}" alt="">` : esc(initials(g.name))}</div>${esc(g.name)}<em>${nf(g.members)}</em></div>`;
+  const face = `<div class="av">${g.icon ? `<img src="${esc(g.icon)}" alt="">` : esc(initials(g.name))}</div>`;
+  // One server is a label; more than one is a picker. Rendering only the first hid every other
+  // server the bot is in, which is why a 12k-member guild looked like it was missing.
+  if (list.length < 2) return `<div class="guild">${face}${esc(g.name)}<em>${nf(g.members)}</em></div>`;
+  return `<label class="guild" title="${esc(t("guild.pick"))}">${face}
+    <select data-act="guild" aria-label="${esc(t("guild.pick"))}">${list
+      .map((x) => `<option value="${esc(x.id)}"${x.id === g.id ? " selected" : ""}>${esc(x.name)} · ${nf(x.members)}</option>`)
+      .join("")}</select></label>`;
 }
 
 function pageHead(title, lede, actions, eyebrow) {
@@ -844,7 +851,6 @@ function pluginCard(p) {
     <div class="plug-actions">
       <span class="tag code" title="${esc(t("plug.usesTitle"))}">${pl(p.uses, "unit.use1", "unit.useN")}</span>
       ${off ? `<span class="tag">${esc(t("plug.offN", { n: off }))}</span>` : ""}
-      <button class="btn sm" data-act="plugin-deploy" data-id="${esc(p.id)}" ${p.loaded ? "" : `disabled title="${esc(t("plug.notLoaded"))}"`}>${esc(t("plug.publish"))}</button>
       <button class="btn sm" data-act="plugin-toggle" data-id="${esc(p.id)}" data-next="${p.enabled ? "0" : "1"}">${esc(p.enabled ? t("plug.deactivate") : t("plug.activate"))}</button>
     </div>
   </div>
@@ -935,7 +941,7 @@ function viewCommands() {
   const head = pageHead(
     t("cm.title"),
     esc(t("cm.lede")),
-    `<button class="btn" data-act="commands-refresh">${esc(t("btn.reload"))}</button><button class="btn" data-act="plugins-deploy-all">${esc(t("btn.publishAll"))}</button>`,
+    `<button class="btn" data-act="commands-refresh">${esc(t("btn.reload"))}</button>`,
   );
   const meta = `<div class="metrics" style="margin-bottom:12px">
     ${metric(t("cm.metric.commands"), nf(total), esc(t("cm.metric.in", { n: pl((builtins ?? []).length, "unit.module1", "unit.moduleN") })))}
@@ -949,7 +955,7 @@ function viewPlugins() {
   const head = pageHead(
     t("pl.title"),
     esc(t("pl.lede")),
-    `<button class="btn" data-act="plugins-refresh">${esc(t("btn.reload"))}</button><button class="btn" data-act="plugins-deploy-all">${esc(t("btn.publishAll"))}</button>`,
+    `<button class="btn" data-act="plugins-refresh">${esc(t("btn.reload"))}</button>`,
   );
   if (pluginError) return shell(head, `<section class="card pad"><div class="stat err"><i class="dot"></i>${esc(pluginError)}</div></section>`);
   const body = `${usageCard(usage)}
@@ -1218,6 +1224,17 @@ async function loadGuild() {
   data = await api(`/api/panel?guild=${encodeURIComponent(state.guild)}`);
 }
 
+/** The panel reads per server, so switching one drops every cache filled with the old one. */
+async function switchGuild(id) {
+  if (!id || id === state.guild) return;
+  state.guild = id;
+  data = null; plugins = null; builtins = null; usage = null; pluginError = null;
+  $("#view").innerHTML = skeletonFor(state.view);
+  paintHead();
+  await loadGuild().catch(() => null);
+  render();
+}
+
 async function pluginAction(act) {
   const id = act.dataset.id;
   const button = act;
@@ -1230,19 +1247,6 @@ async function pluginAction(act) {
       usage = payload.usage ?? usage;
       builtins = builtins === null ? null : (await api(`/api/panel/commands${guildQuery()}`)).modules ?? builtins;
       toast(t("toast.reloaded", { n: pl(payload.plugins.filter((p) => p.loaded).length, "unit.plugin1", "unit.pluginN") }));
-      render();
-    } else if (act.dataset.act === "plugins-deploy-all" || act.dataset.act === "plugins-deploy") {
-      busy("…");
-      const payload = await api(`/api/panel/plugins/deploy/all${guildQuery()}`, { method: "POST", body: {} });
-      plugins = payload.plugins;
-      usage = payload.usage ?? usage;
-      toast(t("toast.published", { n: pl(payload.commands, "unit.published1", "unit.publishedN"), guild: payload.guild }));
-      render();
-    } else if (act.dataset.act === "plugin-deploy") {
-      busy("…");
-      const payload = await api(`/api/panel/plugins/${encodeURIComponent(id)}/deploy${guildQuery()}`, { method: "POST", body: {} });
-      plugins = payload.plugins;
-      toast(t("toast.pluginPublished", { id, n: pl(payload.plugin ?? 0, "unit.published1", "unit.publishedN") }));
       render();
     } else if (act.dataset.act === "cmd-toggle") {
       const cmd = act.dataset.cmd;
@@ -1260,8 +1264,12 @@ async function pluginAction(act) {
     } else if (act.dataset.act === "plugin-toggle") {
       const next = act.dataset.next === "1";
       busy("…");
-      applyPlugins(await api(`/api/panel/plugins/${encodeURIComponent(id)}${guildQuery()}`, { method: "PUT", body: { enabled: next } }));
-      toast(next ? t("toast.plugOn", { id }) : t("toast.plugOff", { id }));
+      const payload = await api(`/api/panel/plugins/${encodeURIComponent(id)}${guildQuery()}`, { method: "PUT", body: { enabled: next } });
+      applyPlugins(payload);
+      // Enabling publishes on the server, so the toast says what Discord received.
+      toast(next
+        ? t("toast.plugOn", { id, n: pl(payload.deployed?.plugin ?? 0, "unit.published1", "unit.publishedN") })
+        : t("toast.plugOff", { id }));
     } else if (act.dataset.act === "settings-save") {
       busy("…");
       // Only send what changed: a masked secret left untouched must not be erased with "".
@@ -1329,6 +1337,8 @@ document.addEventListener("click", (e) => {
 document.addEventListener("change", async (e) => {
   const lang = e.target.closest('[data-act="lang"]');
   if (lang) return setLang(lang.value);
+  const guild = e.target.closest('[data-act="guild"]');
+  if (guild) return switchGuild(guild.value);
 });
 
 paintChrome();

@@ -39,11 +39,6 @@ export class PluginPanelRouterService {
         if (action === 'refresh' && method === 'POST') {
           return { body: await this.panel.refresh(guildId, locale) };
         }
-        if (action === 'deploy' && method === 'POST') {
-          // `all` republishes everything; an id only reports how many came from that plugin.
-          const result = await this.panel.deploy(first === 'all' ? undefined : first);
-          return { body: { ...result, ...(await this.panel.list(guildId, locale)) } };
-        }
         if (action === 'commands' && (method === 'PUT' || method === 'POST')) {
           if (!first) return { status: 400, body: { error: 'missing_plugin' } };
           const { commands, enabled } = toggleSchema.parse(body ?? {});
@@ -56,8 +51,9 @@ export class PluginPanelRouterService {
           return { body: await this.panel.list(guildId, locale) };
         }
         if (!second && first && (method === 'PUT' || method === 'PATCH')) {
-          await this.panel.update(first, pluginSchema.parse(body ?? {}));
-          return { body: await this.panel.list(guildId, locale) };
+          // Enabling publishes, so the reply carries the deploy result next to the fresh list.
+          const deployed = await this.panel.update(first, pluginSchema.parse(body ?? {}));
+          return { body: { ...(await this.panel.list(guildId, locale)), deployed } };
         }
         if (!second && first && method === 'DELETE') {
           return { status: 405, body: { error: 'plugin_removal_is_a_repository_edit' } };
