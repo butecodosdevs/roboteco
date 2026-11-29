@@ -120,6 +120,13 @@
       "when": 1795886003000,
       "tag": "0016_panel_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795928559030,
+      "tag": "0017_command_publishes",
+      "breakpoints": true
     }
   ]
 }

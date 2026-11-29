@@ -20,7 +20,6 @@
 
 - `pnpm db:migrate`
 - `pnpm plugins:build`
-- `pnpm deploy-commands`
 - New bot permissions or intents:
 
 ## Checklist

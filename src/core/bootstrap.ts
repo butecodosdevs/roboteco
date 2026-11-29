@@ -3,6 +3,7 @@ import { cache, closeCache } from '@/cache';
 import { closeDb } from '@/db';
 import { t } from '@/i18n';
 import { flushErrors, logger, reportError } from '@/logger';
+import { publishCommands } from './command-publish';
 import { isDelegatedComponent, kindOf, parseCustomId } from './component';
 import { contextMenuKey } from './context-menu';
 import { startHttpServer } from './http';
@@ -152,6 +153,7 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
     owners: Object.fromEntries(
       app.modules.flatMap((module) => module.commands.map((name) => [name, module.name])),
     ),
+    publish: () => publishCommands(app),
   });
   const client = new Client({
     intents: selectIntents(app, options.privilegedIntents),
@@ -190,6 +192,12 @@ export async function bootstrap(root: Type, options: BootstrapOptions): Promise<
       }
     }
     jobs.start(ready);
+    // After onReady, so plugins the panel turned on are loaded and part of the list.
+    await publishCommands(app, { onlyIfChanged: true })
+      .then((result) =>
+        logger.info(result, result.published ? 'Commands published' : 'Commands unchanged'),
+      )
+      .catch((error) => reportError(error, {}, 'Command sync failed'));
     logger.info(
       { user: ready.user.tag, modules: app.modules.length, guilds: ready.guilds.cache.size },
       'Logged in',

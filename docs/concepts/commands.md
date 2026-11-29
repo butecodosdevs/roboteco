@@ -25,7 +25,19 @@ Use a command when a member starts an action. Use an [event](events.md) when the
   - `deferReply` then `editReply` for anything slower;
   - `flags: MessageFlags.Ephemeral` so only the caller sees the reply.
 - **Errors.** Anything thrown is logged, and the user gets a translated "something went wrong" reply.
-- Commands live in `commands/<name>/<name>.command.ts`, are listed in the module's `commands`, and reach Discord only after `pnpm deploy-commands`.
+- Commands live in `commands/<name>/<name>.command.ts`, are listed in the module's `commands`, and reach Discord on the bot's next start: it publishes the command list on boot when it differs from the last one it sent (see [Publishing](#publishing)).
+
+## Publishing
+
+Discord only offers commands that were published to it, and a publish replaces the whole list. Three things publish, and all build the same list (built-in commands and menus, enabled plugins, and with `DISCORD_GUILD_ID` that server's custom commands):
+
+- **The bot, on boot.** After every module's `onReady`, it hashes the list and compares it with the hash in `command_publishes`. If they differ, it publishes and stores the new hash; if not, it logs `Commands unchanged` and sends nothing. A deploy that adds, renames or changes a command therefore reaches Discord when the new version starts, and a restart without changes costs no request.
+- **The panel**, when a plugin is enabled or disabled.
+- **`pnpm deploy-commands`**, to publish without a restart.
+
+A failed publish is not recorded, so the next boot tries again.
+
+The hash only knows what this code published. If the list in Discord was changed some other way (rolling back to a release older than this feature, deleting commands in the Developer Portal), run `pnpm deploy-commands` once: it always publishes, and records the hash.
 
 ## Cooldowns
 

@@ -85,7 +85,7 @@ Two more are for the [plugin](concepts/plugins.md#recorded-discord-payloads) tes
 | --- | --- |
 | `pnpm dev` | Run with reload on change |
 | `pnpm build` / `pnpm start` | Bundle to `dist/` with esbuild and run it (with source maps) |
-| `pnpm deploy-commands` | Register slash commands with Discord. Run after changing command names, descriptions or options |
+| `pnpm deploy-commands` | Publish slash commands to Discord now. The bot also does it on boot when the list changed ([publishing](concepts/commands.md#publishing)) |
 | `pnpm typecheck` | TypeScript, including `scripts/` and `tests/` |
 | `pnpm test` | Behaviour tests in `tests/`, against the Postgres and Valkey in `.env` (run `pnpm db:migrate` first) |
 | `pnpm zip:check` | Asserts the in-memory zip reader used by the panel upload |

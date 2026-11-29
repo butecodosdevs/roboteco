@@ -48,4 +48,4 @@ Tests live in `tests/` and run with `pnpm test` (Node's test runner via tsx), ag
 pnpm typecheck && pnpm lint && pnpm build && pnpm test
 ```
 
-`pnpm lint` runs Biome and the structure linter. If you changed slash command names, descriptions or options, `pnpm deploy-commands` must be run before they appear in Discord.
+`pnpm lint` runs Biome and the structure linter. The bot publishes slash commands on boot whenever the list changed since the last publish, so a restart (or `pnpm dev` reloading) puts changed names, descriptions or options in Discord. `pnpm deploy-commands` publishes without a restart.
