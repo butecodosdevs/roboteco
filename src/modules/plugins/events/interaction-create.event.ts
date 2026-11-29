@@ -332,15 +332,16 @@ export class InteractionCreateEvent {
       }
 
       const body = this.render.message(plugin.id, action);
+      const edit = this.render.message(plugin.id, action, { edit: true });
       if (action.type === 'update') {
         if (!onMessage) return this.fail(interaction, 'invalid', plugin.id);
-        if (deferred || interaction.replied) await interaction.editReply(body);
-        else await (interaction as MessageComponentInteraction).update(body);
+        if (deferred || interaction.replied) await interaction.editReply(edit);
+        else await (interaction as MessageComponentInteraction).update(edit);
         continue;
       }
 
       const ephemeral = action.ephemeral ?? false;
-      const flags = ephemeral ? MessageFlags.Ephemeral : undefined;
+      const flags = ephemeral ? body.flags | MessageFlags.Ephemeral : body.flags;
       let posted: Message | null = null;
       if (!interaction.replied && !interaction.deferred) {
         const response = await interaction.reply({ ...body, flags, withResponse: true });
@@ -352,7 +353,7 @@ export class InteractionCreateEvent {
           await interaction.followUp({ ...body, flags });
           await interaction.deleteReply().catch(() => undefined);
         } else {
-          posted = await interaction.editReply(body);
+          posted = await interaction.editReply(edit);
         }
       } else {
         posted = await interaction.followUp({ ...body, flags });

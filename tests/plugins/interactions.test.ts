@@ -20,6 +20,7 @@ import { PluginEngineService } from '@/modules/plugins/plugin-engine.service';
 import { PluginEventsService } from '@/modules/plugins/plugin-events.service';
 import { PluginHostService } from '@/modules/plugins/plugin-host.service';
 import { PluginRegistryService } from '@/modules/plugins/plugin-registry.service';
+import { cardText } from '../card-text';
 import { uniqueGuildId } from './fakes';
 
 // Built by `pnpm plugins:build` from plugins/fixtures/contract-rust.
@@ -100,8 +101,16 @@ function interaction(
 }
 
 const json = (payload: any) => JSON.parse(JSON.stringify(payload));
-const customIds = (payload: any): string[] =>
-  json(payload).components.flatMap((row: any) => row.components.map((c: any) => c.custom_id));
+/** Custom ids of every button and select, wherever they sit in the Components V2 tree. */
+const customIds = (payload: any): string[] => {
+  const ids: string[] = [];
+  const walk = (node: any) => {
+    if (node.custom_id) ids.push(node.custom_id);
+    for (const child of node.components ?? []) walk(child);
+  };
+  for (const node of json(payload).components) walk(node);
+  return ids;
+};
 
 before(async () => {
   if (!existsSync(wasm)) throw new Error(`${wasm} is missing: run pnpm plugins:build first`);
@@ -125,7 +134,7 @@ test('a plugin command answers with an embed and namespaced components, and the 
   await listener.execute(i);
   const [[kind, payload]] = i.calls;
   assert.equal(kind, 'reply');
-  assert.equal(json(payload).embeds[0].description, 'count: 0');
+  assert.ok(cardText(payload).split('\n').includes('count: 0'));
   assert.deepEqual(customIds(payload), ['plg:contract:inc', 'plg:contract:pick']);
   assert.deepEqual(payload.allowedMentions, { parse: [] });
   const rows = await db
@@ -152,7 +161,7 @@ test('a button click reaches the plugin and updates the message it is on', async
     await listener.execute(click);
     const [[kind, payload]] = click.calls;
     assert.equal(kind, 'update');
-    assert.equal(json(payload).embeds[0].description, expected);
+    assert.ok(cardText(payload).split('\n').includes(expected));
   }
 });
 
@@ -177,8 +186,8 @@ test('select values reach the plugin, and a private reply stays private', async 
   await listener.execute(pick);
   const [[kind, payload]] = pick.calls;
   assert.equal(kind, 'reply');
-  assert.equal(payload.content, 'picked red,blue');
-  assert.equal(payload.flags, MessageFlags.Ephemeral);
+  assert.equal(cardText(payload), 'picked red,blue');
+  assert.ok(payload.flags & MessageFlags.Ephemeral, 'the private reply stays private');
 });
 
 test('a command opens a form, and its submit reaches the plugin with the typed fields', async () => {
@@ -197,7 +206,7 @@ test('a command opens a form, and its submit reaches the plugin with the typed f
     },
   });
   await listener.execute(submit);
-  assert.equal(submit.calls[0]?.[1].content, 'thanks: love it');
+  assert.equal(cardText(submit.calls[0]?.[1]), 'thanks: love it');
 });
 
 test("a command's default permissions are enforced before the plugin runs", async () => {
@@ -214,7 +223,7 @@ test("a command's default permissions are enforced before the plugin runs", asyn
     memberPermissions: new PermissionsBitField([PermissionFlagsBits.BanMembers]),
   });
   await listener.execute(staff);
-  assert.equal(staff.calls[0]?.[1].content, 'staff only');
+  assert.equal(cardText(staff.calls[0]?.[1]), 'staff only');
 });
 
 test('a user context menu gets the right-clicked member', async () => {
@@ -224,7 +233,7 @@ test('a user context menu gets the right-clicked member', async () => {
     targetMember: null,
   });
   await listener.execute(menu);
-  assert.equal(menu.calls[0]?.[1].content, 'inspected 200000000000000777');
+  assert.equal(cardText(menu.calls[0]?.[1]), 'inspected 200000000000000777');
 });
 
 test('a command queued behind a stuck one is acknowledged in time, then answered', async () => {
@@ -238,7 +247,7 @@ test('a command queued behind a stuck one is acknowledged in time, then answered
     queued.calls.map(([kind]: Call) => kind),
     ['deferReply', 'editReply'],
   );
-  assert.equal(json(queued.calls[1]?.[1]).embeds[0].title, 'Panel');
+  assert.ok(cardText(queued.calls[1]?.[1]).includes('### Panel'));
   // The stuck one was acknowledged too, then told it timed out instead of being left hanging.
   assert.deepEqual(
     stuck.calls.map(([kind]: Call) => kind),
@@ -259,7 +268,7 @@ test('a plugin that allocates without limit is stopped by the memory cap and rec
 
   const next = interaction('command', { commandName: 'panel', user: { id: '200000000000000703' } });
   await listener.execute(next);
-  assert.equal(json(next.calls.at(-1)?.[1]).embeds[0].title, 'Panel');
+  assert.ok(cardText(next.calls.at(-1)?.[1]).includes('### Panel'));
 });
 
 test('a component from an uninstalled plugin is answered, not left to time out', async () => {

@@ -3,13 +3,13 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
-  EmbedBuilder,
   MessageFlags,
   SlashCommandSubcommandBuilder,
 } from 'discord.js';
 import { customId, type GuildInteraction, Subcommand } from '@/core';
 import { updateGuildSettings } from '@/db';
 import { localize, t, translator } from '@/i18n';
+import { cardMessage } from '@/lib/card';
 import { VerifyButton } from '../../components/verify.button';
 
 @Subcommand(
@@ -45,22 +45,21 @@ export class SetupSubcommand {
 
     const locale = guild.preferredLocale;
     const posted = await channel
-      .send({
-        embeds: [
-          new EmbedBuilder()
-            .setTitle(t(locale, 'verification.panel.title'))
-            .setDescription(t(locale, 'verification.panel.description')),
-        ],
-        components: [
-          new ActionRowBuilder<ButtonBuilder>().addComponents(
-            new ButtonBuilder()
-              .setCustomId(customId(VerifyButton))
-              .setStyle(ButtonStyle.Success)
-              .setEmoji('✅')
-              .setLabel(t(locale, 'verification.panel.button')),
-          ),
-        ],
-      })
+      .send(
+        cardMessage({
+          title: t(locale, 'verification.panel.title'),
+          description: t(locale, 'verification.panel.description'),
+          rows: [
+            new ActionRowBuilder<ButtonBuilder>().addComponents(
+              new ButtonBuilder()
+                .setCustomId(customId(VerifyButton))
+                .setStyle(ButtonStyle.Success)
+                .setEmoji('✅')
+                .setLabel(t(locale, 'verification.panel.button')),
+            ),
+          ],
+        }),
+      )
       .then(() => true)
       .catch(() => false);
     if (!posted)

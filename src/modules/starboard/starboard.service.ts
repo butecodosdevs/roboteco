@@ -1,15 +1,9 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  EmbedBuilder,
-  type Message,
-  type MessageCreateOptions,
-} from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type Message } from 'discord.js';
 import { eq } from 'drizzle-orm';
 import { Injectable } from '@/core';
 import { db, getGuildSettings, schema } from '@/db';
 import { translator } from '@/i18n';
+import { type Card, cardEdit, cardMessage } from '@/lib/card';
 import { reportError } from '@/logger';
 
 const entries = schema.starboardEntries;
@@ -58,12 +52,12 @@ export class StarboardService {
     if (entry) {
       const posted = await board.messages.fetch(entry.starboardMessageId).catch(() => null);
       if (posted) {
-        await posted.edit(view);
+        await posted.edit({ ...cardEdit(view), allowedMentions: { parse: [] } });
         await db.update(entries).set({ stars }).where(eq(entries.messageId, message.id));
         return;
       }
     }
-    const posted = await board.send({ ...view, allowedMentions: { parse: [] } });
+    const posted = await board.send({ ...cardMessage(view), allowedMentions: { parse: [] } });
     await db
       .insert(entries)
       .values({
@@ -79,21 +73,17 @@ export class StarboardService {
       });
   }
 
-  private render(
-    message: Message<true>,
-    stars: number,
-  ): Pick<MessageCreateOptions, 'content' | 'embeds' | 'components'> {
+  private render(message: Message<true>, stars: number): Card {
     const tr = translator(message.guild.preferredLocale);
     const image = message.attachments.find((a) => a.contentType?.startsWith('image/'));
-    const embed = new EmbedBuilder()
-      .setAuthor({ name: message.author.tag, iconURL: message.author.displayAvatarURL() })
-      .setTimestamp(message.createdAt);
-    if (message.content) embed.setDescription(message.content.slice(0, 4096));
-    if (image) embed.setImage(image.url);
     return {
-      content: tr('starboard.post.header', { count: stars, channel: message.channel.toString() }),
-      embeds: [embed],
-      components: [
+      author: message.author.tag,
+      authorIcon: message.author.displayAvatarURL(),
+      title: tr('starboard.post.header', { count: stars, channel: message.channel.toString() }),
+      description: message.content || undefined,
+      image: image?.url,
+      timestamp: message.createdAt,
+      rows: [
         new ActionRowBuilder<ButtonBuilder>().addComponents(
           new ButtonBuilder()
             .setStyle(ButtonStyle.Link)

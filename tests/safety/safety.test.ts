@@ -13,6 +13,7 @@ import { RecheckJob } from '@/modules/safety/jobs/recheck.job';
 import { PhishingListService } from '@/modules/safety/phishing-list.service';
 import { SafetyService } from '@/modules/safety/safety.service';
 import { type ThreatCheck, ThreatsService } from '@/modules/safety/threats.service';
+import { cardText } from '../card-text';
 import { type FakeServer, fakeServer, uniqueGuildId } from '../plugins/fakes';
 
 const run = Date.now().toString(36);
@@ -127,7 +128,7 @@ test('a link on a listed domain is deleted and reported with the link defanged',
     s.deleted.map((d) => d.messageId),
     [message.id],
   );
-  const report = modLogPosts(s)[0]?.payload.embeds[0].data.description as string;
+  const report = cardText(modLogPosts(s)[0]?.payload ?? {});
   assert.ok(report.includes(`hxxps://login[.]${evil.replace('.', '[.]')}/claim`));
   assert.ok(!report.includes(`https://login.${evil}`));
   assert.equal(s.timeouts.size, 0);

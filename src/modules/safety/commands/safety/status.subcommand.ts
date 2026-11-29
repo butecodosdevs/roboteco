@@ -1,13 +1,9 @@
-import {
-  EmbedBuilder,
-  MessageFlags,
-  PermissionFlagsBits,
-  SlashCommandSubcommandBuilder,
-} from 'discord.js';
+import { MessageFlags, PermissionFlagsBits, SlashCommandSubcommandBuilder } from 'discord.js';
 import { config } from '@/config';
 import { type GuildInteraction, inject, Subcommand } from '@/core';
 import { getGuildSettings } from '@/db';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { ClamavService } from '../../clamav.service';
 import { PhishingListService } from '../../phishing-list.service';
 import { ScanService } from '../../scan.service';
@@ -45,26 +41,30 @@ export class StatusSubcommand {
       settings?.moderationLogChannelId ? null : tr('safety.replies.noLogChannel'),
     ].filter((line) => line !== null);
 
-    const embed = new EmbedBuilder().setTitle(tr('safety.replies.statusTitle')).addFields(
-      {
-        name: tr('safety.replies.statusState'),
-        value: settings?.safetyEnabled
-          ? tr('safety.replies.statusOn')
-          : tr('safety.replies.statusOff'),
-        inline: true,
-      },
-      {
-        name: tr('safety.replies.statusTimeout'),
-        value: settings?.safetyTimeoutMinutes
-          ? tr('safety.replies.statusTimeoutMinutes', { minutes: settings.safetyTimeoutMinutes })
-          : tr('safety.replies.statusTimeoutOff'),
-        inline: true,
-      },
-      { name: tr('safety.replies.statusSources'), value: sources.join('\n') },
-    );
+    const card: Card = {
+      title: tr('safety.replies.statusTitle'),
+      fields: [
+        {
+          name: tr('safety.replies.statusState'),
+          value: settings?.safetyEnabled
+            ? tr('safety.replies.statusOn')
+            : tr('safety.replies.statusOff'),
+        },
+        {
+          name: tr('safety.replies.statusTimeout'),
+          value: settings?.safetyTimeoutMinutes
+            ? tr('safety.replies.statusTimeoutMinutes', { minutes: settings.safetyTimeoutMinutes })
+            : tr('safety.replies.statusTimeoutOff'),
+        },
+        { name: tr('safety.replies.statusSources'), value: sources.join('\n') },
+      ],
+    };
     if (warnings.length > 0) {
-      embed.addFields({ name: tr('safety.replies.statusWarnings'), value: warnings.join('\n') });
+      card.fields = [
+        ...(card.fields ?? []),
+        { name: tr('safety.replies.statusWarnings'), value: warnings.join('\n') },
+      ];
     }
-    return interaction.editReply({ embeds: [embed], allowedMentions: { parse: [] } });
+    return interaction.editReply({ ...cardMessage(card), allowedMentions: { parse: [] } });
   }
 }
