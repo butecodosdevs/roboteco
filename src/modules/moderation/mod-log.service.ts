@@ -11,7 +11,7 @@ import { ModerationSettingsService } from './moderation-settings.service';
 
 // Embeds carry no color, so the case type is told apart at a glance here, next to its name.
 // Ban, unban and kick match the server log's emojis.
-export const caseEmojis: Record<CaseAction, string> = {
+const caseEmojis: Record<CaseAction, string> = {
   warn: '⚠️',
   timeout: '🔇',
   untimeout: '🔊',

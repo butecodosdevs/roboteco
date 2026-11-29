@@ -127,14 +127,10 @@ or {
     register_diagnostic(span=$name, message="Decorated classes must be exported so a module can register them.")
   },
   `$embed.setColor($...)` as $d where {
-    register_diagnostic(span=$d, message="Embeds are ghost-themed (no color). Show state in the text instead.")
+    register_diagnostic(span=$d, message="Embeds are ghost-themed (no color). Show state in the text instead. Not an embed (a role, say)? Add a biome-ignore with the reason.")
   },
-  `new EmbedBuilder($data)` as $d where {
-    $data <: contains `color: $_`,
-    register_diagnostic(span=$d, message="Embeds are ghost-themed (no color). Show state in the text instead.")
-  },
-  `EmbedBuilder.from($data)` as $d where {
-    $data <: contains `color: $_`,
+  or { `new EmbedBuilder($data)`, `EmbedBuilder.from($data)` } as $d where {
+    $data <: contains or { `color: $_`, `'color': $_`, `"color": $_`, JsShorthandPropertyObjectMember(name=`color`) },
     register_diagnostic(span=$d, message="Embeds are ghost-themed (no color). Show state in the text instead.")
   }
 }

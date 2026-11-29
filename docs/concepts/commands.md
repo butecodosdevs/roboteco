@@ -35,13 +35,13 @@ When an embed has states (a case type, a suggestion's status, a giveaway that en
 
 ```ts
 const embed = new EmbedBuilder()
-  .setTitle(tr('suggestions.embed.title'))
+  .setAuthor({ name: author.tag, iconURL: author.displayAvatarURL() })
   .setDescription(suggestion.content)
   // "Suggestion #3 · ✅ Approved"
   .setFooter({ text: tr('suggestions.embed.footer', { id, status: `✅ ${tr('suggestions.status.approved')}` }) });
 ```
 
-`pnpm lint` rejects `.setColor(...)`, and a `color` key passed to `new EmbedBuilder({ ... })` or `EmbedBuilder.from(...)` (the rule is in `biome-plugins/structure.grit`).
+`pnpm lint` rejects `.setColor(...)`, and a `color` key (`color: x`, `{ color }`, `'color': x`) written into `new EmbedBuilder({ ... })` or `EmbedBuilder.from({ ... })` (the rule is in `biome-plugins/structure.grit`). It reads the code as written, so data built elsewhere and passed in as a variable is not checked. A `setColor` that is not on an embed (a role's, say) needs a `biome-ignore` with the reason.
 
 ## Cooldowns
 

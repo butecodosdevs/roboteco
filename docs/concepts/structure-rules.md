@@ -58,7 +58,7 @@ They are caught before review, by people and AI agents alike.
 
 **Style**
 
-- Embeds have no color: `.setColor(...)`, and a `color` key passed to `new EmbedBuilder({ ... })` or `EmbedBuilder.from(...)`, are errors ([embeds](commands.md#embeds)).
+- Embeds have no color: `.setColor(...)`, and a `color` key written into `new EmbedBuilder({ ... })` or `EmbedBuilder.from({ ... })`, are errors ([embeds](commands.md#embeds)).
 
 The cross-file checker reads imports and decorator lists from the text, so keep files formatted with `pnpm format`.
 
