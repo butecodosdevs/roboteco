@@ -117,9 +117,10 @@ spec:
               memory: 256Mi
       containers:
         - name: roboteco
-          # Placeholder de 64 zeros, não `:latest`: `bump-digest.sh` reconhece a
-          # linha por `@sha256:` e troca pelo digest do primeiro build do CI. Até
-          # lá o pod fica em `ImagePullBackOff` e se resolve no primeiro sync.
+          # Digest, não `:latest`: `bump-digest.sh` reconhece a linha por
+          # `@sha256:` e troca pelo digest do build correspondente. `:latest`
+          # deixaria o pod pegar uma imagem diferente a cada `imagePullPolicy`
+          # e o manifesto não diria o que roda.
           image: registry.giomartins.dev:5000/roboteco@sha256:5b39b3ba964b7264501db45d4ebeb74387fa87711bd5413b5995d6078e49a911
           imagePullPolicy: IfNotPresent
           envFrom:
@@ -138,8 +139,18 @@ spec:
               value: redis://valkey:6379
             - name: S3_ENDPOINT
               value: http://garage:3900
+            # Tem que ser `garage`, não `us-east-1`. O Garage assina o
+            # `Authorization` com a região da SUA configuração
+            # (`[s3_api] s3_region = "garage"`, no `garage.toml` deste
+            # namespace) e recusa qualquer outra com
+            # `AuthorizationHeaderMalformed: unexpected scope: '.../us-east-1/s3/...'`.
+            #
+            # Hoje `src/storage` não é importado por nenhum módulo, então o bot
+            # sobe e funciona com o valor errado — quebra no primeiro upload, e
+            # o erro é de assinatura, não de rede, o que manda a investigação
+            # para o lado errado.
             - name: S3_REGION
-              value: us-east-1
+              value: garage
             - name: S3_BUCKET
               value: roboteco
             # Base do callback OAuth. Tem que ser o host público: o Discord

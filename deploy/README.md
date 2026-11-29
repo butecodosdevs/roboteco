@@ -94,9 +94,15 @@ público, só alcançável de dentro do cluster. Nenhum runner do GitHub empurra
 imagem para lá.
 
 O deploy é um commit: `image.yml` roda `scripts/bump-digest.sh`, commita o
-digest em `deploy/deployment.yaml` com o `GITHUB_TOKEN` do próprio run
-(`contents: write`, sem deploy key e sem PAT) e chama o webhook do ArgoCD para
-ele reler o git na hora. O ArgoCD aplica.
+digest em `deploy/deployment.yaml` e empurra com a deploy key `DEPLOY_KEY`
+(escrita só neste repositório; sem PAT de conta) e chama o webhook do ArgoCD
+para ele reler o git na hora. O ArgoCD aplica.
+
+A deploy key existe porque `main` exige 1 aprovação: o GitHub recusa o
+`Integration` do próprio Actions como bypass do ruleset
+(`must be part of the ruleset source or owner organization`), mas aceita um
+`DeployKey`. Um bump de digest não tem o que revisar — é o hash de uma imagem
+que os testes já aprovaram.
 
 **O commit do digest não dispara outro build.** Ele vai para `main` com
 `[skip ci]` na mensagem, e `ci.yml` também ignora `deploy/**` e
@@ -109,9 +115,10 @@ Disparar à mão:
 gh workflow run image.yml -R butecodosdevs/roboteco
 ```
 
-**A primeira vez tem uma corrida**: o digest no manifesto é 64 zeros até o
-primeiro build terminar, e até lá o pod fica em `ImagePullBackOff`. É esperado —
-`bump-digest.sh` troca a linha e o sync seguinte sobe o pod.
+**A primeira subida de um app novo tem uma corrida**: o manifesto nasce com um
+digest que ainda não existe no registry, e até o primeiro build terminar o pod
+fica em `ImagePullBackOff`. É esperado — `bump-digest.sh` troca a linha e o sync
+seguinte sobe o pod.
 
 ### 5. Comandos do Discord
 
