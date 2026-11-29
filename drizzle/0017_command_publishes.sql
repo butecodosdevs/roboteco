@@ -1,4 +1,4 @@
-CREATE TABLE "command_publishes" (
+CREATE TABLE IF NOT EXISTS "command_publishes" (
 	"scope" text PRIMARY KEY NOT NULL,
 	"hash" text NOT NULL,
 	"commands" integer NOT NULL,

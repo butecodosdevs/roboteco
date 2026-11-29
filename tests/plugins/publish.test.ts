@@ -1,23 +1,33 @@
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
+import { rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { after, test } from 'node:test';
-import { closeCache } from '@/cache';
-import { commandSet, inject } from '@/core';
-import { closeDb } from '@/db';
-import '@/app.module';
-import { PluginRegistryService } from '@/modules/plugins/plugin-registry.service';
-import { PluginsModule } from '@/modules/plugins/plugins.module';
+
+// A throwaway on/off file, set before the imports read it: never the real panel/plugins.json.
+const statePath = join(tmpdir(), `roboteco-publish-state-${process.pid}.json`);
+process.env.ROBOTECO_PLUGIN_STATE_PATH = statePath;
+
+const { closeCache } = await import('@/cache');
+const { commandSet, inject } = await import('@/core');
+const { closeDb } = await import('@/db');
+await import('@/app.module');
+const { PluginRegistryService } = await import('@/modules/plugins/plugin-registry.service');
+const { PluginStateService } = await import('@/modules/plugins/plugin-state.service');
+const { PluginsModule } = await import('@/modules/plugins/plugins.module');
 
 const registry = inject(PluginRegistryService);
 const example = resolve('plugins/registry.example.json');
+inject(PluginStateService).set('hello', true);
 
 after(async () => {
   await registry.unloadAll();
+  rmSync(statePath, { force: true });
   await closeDb();
   await closeCache();
 });
 
-const app = (plugins: PluginsModule) =>
+const app = (plugins: InstanceType<typeof PluginsModule>) =>
   ({
     commands: { keys: () => [], map: () => [] },
     contextMenus: { map: () => [] },

@@ -132,7 +132,10 @@ test("a server's custom commands go out with its publish and keep the ids Discor
   await publishCommands(resolveApp(CustomCommandsModule), { guildId, rest: discord.rest });
 
   const sent = discord.puts[0]?.names ?? [];
-  assert.ok(sent.includes('rules'), 'a guild publish replaces every command, so it must carry this');
+  assert.ok(
+    sent.includes('rules'),
+    'a guild publish replaces every command, so it must carry this',
+  );
   assert.ok(sent.includes('customcommand'), 'next to the built-in ones');
   const [saved] = await db
     .select()

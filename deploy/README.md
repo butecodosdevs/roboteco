@@ -130,17 +130,15 @@ the next sync brings the pod up.
 
 ### 5. Discord commands
 
-The bot does **not** register slash commands by itself on boot: registration is a
-separate command, because it replaces the whole scope's set and running it on every
-restart would be a POST to Discord per deploy.
+The bot publishes its slash commands on boot when the list differs from the last
+publish (a hash in the `command_publishes` table), so a deploy that changes a
+command reaches Discord when the new pod starts, and a restart without changes
+sends nothing. To publish without a restart:
 
 ```bash
 sudo k3s kubectl -n roboteco exec deploy/roboteco -- \
   node --enable-source-maps dist/deploy-commands.js
 ```
-
-Running it again is only needed when a command changes (name, description,
-options). No pod restart afterwards.
 
 ## Operation
 
@@ -196,8 +194,8 @@ plugin logs `Plugin loaded`).
 Installing a plugin from the panel is not supported by design: granting a plugin
 permissions is a reviewed diff in `registry.json`, not a runtime action.
 
-A plugin command only appears in Discord after a publish: either the panel's Enable
-button, or `node --enable-source-maps dist/deploy-commands.js`. The manifest is read
+A plugin command only appears in Discord after a publish: the panel's Enable
+button, the next boot, or `node --enable-source-maps dist/deploy-commands.js`. The manifest is read
 from the `.wasm` at that moment, and the plugin commands are part of the bulk `PUT`
 that replaces the whole command set.
 

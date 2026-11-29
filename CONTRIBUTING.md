@@ -46,7 +46,7 @@ Run the same checks the maintainers do:
 pnpm typecheck && pnpm lint && pnpm build && pnpm test
 ```
 
-`pnpm format` fixes formatting. If you changed a slash command's name, description or options, run `pnpm deploy-commands` and try it in your test server.
+`pnpm format` fixes formatting. If you changed a slash command's name, description or options, restart the bot (`pnpm dev` does it on save): it publishes the new list on boot. Then try it in your test server.
 
 ## Pull requests
 
@@ -56,7 +56,7 @@ pnpm typecheck && pnpm lint && pnpm build && pnpm test
   - any breaking change and how to migrate;
   - what you ran and what it showed;
   - whether you tried it on a live server;
-  - what to run after merging (`pnpm db:migrate`, `pnpm plugins:build`, `pnpm deploy-commands`).
+  - what to run after merging (`pnpm db:migrate`, `pnpm plugins:build`).
 
   Keep it in step with the code as the pull request changes.
 - **Review:** every pull request needs a maintainer's approval. Review comments are attached to the lines they're about. Resolve them with a new commit, or reply if you disagree. Maintainers may push small fixes to your branch to get it merged.
