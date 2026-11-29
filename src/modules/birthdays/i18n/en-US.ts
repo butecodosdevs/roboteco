@@ -17,7 +17,7 @@ export const birthdaysEnUS = {
     removed: 'Your birthday was removed.',
     none: 'No birthdays saved yet.',
     upcomingTitle: 'Upcoming birthdays',
-    line: '{date} · {user}',
+    line: '{date}: {user}',
     configured: 'Birthdays will be announced in {channel}.',
     disabled: 'Birthday announcements disabled.',
     notAllowed: 'You need the Manage Server permission to do that.',

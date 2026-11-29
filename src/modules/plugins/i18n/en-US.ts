@@ -12,7 +12,7 @@ export const pluginsEnUS = {
     empty: 'The plugin **{plugin}** had nothing to say.',
     none: 'No plugins are installed.',
     listTitle: 'Plugins',
-    line: '**{plugin}** {version} · {commands} · permissions: {permissions}',
+    line: '**{plugin}** {version}, {commands}, permissions: {permissions}',
     noPermissions: 'none',
   },
 } as const;

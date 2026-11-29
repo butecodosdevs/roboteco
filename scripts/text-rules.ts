@@ -1,7 +1,12 @@
 /**
- * Finds command names typed into bot text. Discord shows every user the command names in their own
- * language, so a typed `/antiraid desbloquear` is only runnable for some readers; messages carry
- * `{/antiraid unlock}` instead, which `t()` renders as a mention. Used by `lint-command-refs.ts`.
+ * Rules for text the bot sends, checked on every string literal in `src/` by `lint-text.ts`.
+ *
+ * Command names: Discord shows every user the command names in their own language, so a typed
+ * `/antiraid desbloquear` is only runnable for some readers; messages carry `{/antiraid unlock}`
+ * instead, which `t()` renders as a mention.
+ *
+ * Layout symbols: lines, arrows, bullets, middle dots and dashes fake a layout that Components V2
+ * gives for real (separators, sections, new lines), and read badly in other fonts.
  */
 
 export interface CommandNode {
@@ -189,7 +194,7 @@ const typedReference =
   /(?<![\p{L}\d_:/.{-])\/([\p{L}\d_-]+)(?![\p{L}\d_/-])((?: [\p{L}\d_-]+){0,2})/gu;
 const placeholder = /\{\/([^}]*)\}/g;
 
-export function findProblems(text: string, paths: CommandPaths): string[] {
+export function findCommandNames(text: string, paths: CommandPaths): string[] {
   const problems: string[] = [];
   for (const match of text.matchAll(typedReference)) {
     const root = match[1] as string;
@@ -216,6 +221,44 @@ export function findProblems(text: string, paths: CommandPaths): string[] {
       problems.push(
         `{/${path}} is not a command that runs. Use the full en-US path, e.g. {/antiraid unlock}.`,
       );
+    }
+  }
+  return problems;
+}
+
+const layoutSymbols: { pattern: RegExp; what: string; instead: string }[] = [
+  {
+    pattern: /[\u2500-\u257F]/gu,
+    what: 'a box-drawing line',
+    instead: 'a Separator component or a new line',
+  },
+  {
+    pattern: /[\u2190-\u21FF\u27F0-\u27FF\u2900-\u297F\u2794\u2798-\u27AF\u27B1-\u27BE]/gu,
+    what: 'an arrow',
+    instead: 'wording such as "from X to Y"',
+  },
+  {
+    pattern: /[\u2022\u2023\u2043\u25AA\u25AB\u25E6]/gu,
+    what: 'a bullet',
+    instead: 'a Markdown list ("- item") or one line each',
+  },
+  {
+    pattern: /[\u00B7\u2219\u30FB]/gu,
+    what: 'a middle dot',
+    instead: 'a comma, a colon or a new line',
+  },
+  {
+    pattern: /[\u2013\u2014\u2015]/gu,
+    what: 'a dash',
+    instead: 'a comma, a colon or parentheses',
+  },
+];
+
+export function findLayoutSymbols(text: string): string[] {
+  const problems: string[] = [];
+  for (const { pattern, what, instead } of layoutSymbols) {
+    for (const [symbol] of text.matchAll(pattern)) {
+      problems.push(`"${symbol}" is ${what}, which fakes layout in bot text. Use ${instead}.`);
     }
   }
   return problems;

@@ -22,7 +22,9 @@ export class ListSubcommand {
             channel: `<#${hub.channelId}>`,
             limit: hub.userLimit || '∞',
             empty: hub.emptyTimeoutSeconds / 60,
-            idle: hub.idleTimeoutSeconds ? hub.idleTimeoutSeconds / 60 : '—',
+            idle: hub.idleTimeoutSeconds
+              ? tr('tempVoice.replies.minutes', { n: hub.idleTimeoutSeconds / 60 })
+              : tr('tempVoice.replies.off'),
           }),
         )
         .join('\n'),

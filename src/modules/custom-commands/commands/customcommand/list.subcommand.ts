@@ -20,7 +20,7 @@ export class ListSubcommand {
       .setTitle(tr('customCommands.replies.listTitle'))
       .setDescription(
         list
-          .map((c) => `\`/${c.name}\` · ${c.response.slice(0, 60)}`)
+          .map((c) => `\`/${c.name}\`: ${c.response.slice(0, 60)}`)
           .join('\n')
           .slice(0, 4096),
       );

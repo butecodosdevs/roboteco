@@ -18,7 +18,7 @@ export const scheduledPostsPtBR: Messages['scheduledPosts'] = {
     invalidTime: 'Use um tempo como 30m, 2h ou 1d (de 1 minuto a 1 ano).',
     none: 'Nada agendado.',
     listTitle: 'Mensagens agendadas',
-    line: '**#{id}** · {channel} · {when} · {repeat} · {preview}',
+    line: '**#{id}** {channel}, {when}, {repeat}: {preview}',
     cancelled: 'Mensagem agendada #{id} cancelada.',
     notFound: 'A mensagem agendada #{id} não existe.',
     tooMany: 'Um servidor pode ter no máximo {max} mensagens agendadas.',

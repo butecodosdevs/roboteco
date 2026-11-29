@@ -22,7 +22,7 @@ export const birthdaysPtBR: Messages['birthdays'] = {
     removed: 'Seu aniversário foi removido.',
     none: 'Nenhum aniversário salvo ainda.',
     upcomingTitle: 'Próximos aniversários',
-    line: '{date} · {user}',
+    line: '{date}: {user}',
     configured: 'Os aniversários serão anunciados em {channel}.',
     disabled: 'Anúncios de aniversário desativados.',
     notAllowed: 'Você precisa da permissão Gerenciar servidor para isso.',

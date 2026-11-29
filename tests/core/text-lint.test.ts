@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import {
   type CommandNode,
   commandPaths,
-  findProblems,
+  findCommandNames,
+  findLayoutSymbols,
   stringLiterals,
-} from '../../scripts/command-refs';
+} from '../../scripts/text-rules';
 
 const subcommand = 1;
 const group = 2;
@@ -33,17 +34,17 @@ const commands: CommandNode[] = [
 const paths = commandPaths(commands, ['pt-BR']);
 
 test('a typed command name is reported in either language, with the placeholder to use', () => {
-  const [en] = findProblems('No tags yet. Create one with /tag add.', paths);
+  const [en] = findCommandNames('No tags yet. Create one with /tag add.', paths);
   assert.match(en ?? '', /\{\/tag add\}/);
-  const [pt] = findProblems('Remova um com /moderacao log designorar antes.', paths);
+  const [pt] = findCommandNames('Remova um com /moderacao log designorar antes.', paths);
   assert.match(pt ?? '', /\{\/moderation log unignore\}/, 'the en-US path of the pt-BR names');
 });
 
 test('the placeholder passes, but only when it names a real command', () => {
-  assert.deepEqual(findProblems('Create one with {/tag add}.', paths), []);
-  assert.deepEqual(findProblems('Remove one with {/moderation log unignore}.', paths), []);
-  assert.equal(findProblems('Create one with {/tag create}.', paths).length, 1);
-  assert.equal(findProblems('Create one with {/tag adicionar}.', paths).length, 1, 'not pt-BR');
+  assert.deepEqual(findCommandNames('Create one with {/tag add}.', paths), []);
+  assert.deepEqual(findCommandNames('Remove one with {/moderation log unignore}.', paths), []);
+  assert.equal(findCommandNames('Create one with {/tag create}.', paths).length, 1);
+  assert.equal(findCommandNames('Create one with {/tag adicionar}.', paths).length, 1, 'not pt-BR');
 });
 
 test('paths, URLs and words that are not commands are left alone', () => {
@@ -53,7 +54,7 @@ test('paths, URLs and words that are not commands are left alone', () => {
     'Use /ban.',
     'Minutes everyone can be muted/deafened.',
   ]) {
-    assert.deepEqual(findProblems(text, paths), [], text);
+    assert.deepEqual(findCommandNames(text, paths), [], text);
   }
 });
 
@@ -67,23 +68,27 @@ test('only string literals are scanned, so comments and regexes cannot trip it',
     'const template = `Then ${"x"} /moderacao log designorar`;',
   ].join('\n');
   const flagged = stringLiterals(source)
-    .filter((literal) => findProblems(literal.text, paths).length > 0)
+    .filter((literal) => findCommandNames(literal.text, paths).length > 0)
     .map((literal) => literal.line);
   assert.deepEqual(flagged, [4, 5]);
 });
 
 test('a placeholder must name a command that runs, exactly', () => {
-  assert.equal(findProblems('See {/moderation log}.', paths).length, 1, 'a group is not clickable');
   assert.equal(
-    findProblems('See {/moderation}.', paths).length,
+    findCommandNames('See {/moderation log}.', paths).length,
+    1,
+    'a group is not clickable',
+  );
+  assert.equal(
+    findCommandNames('See {/moderation}.', paths).length,
     1,
     'nor a command with subcommands',
   );
-  assert.equal(findProblems('See {/tag add }.', paths).length, 1, 'a trailing space breaks it');
+  assert.equal(findCommandNames('See {/tag add }.', paths).length, 1, 'a trailing space breaks it');
 });
 
 test('a route that starts with a command word is not a command reference', () => {
-  assert.deepEqual(findProblems("fetch('/tag/add')", paths), []);
+  assert.deepEqual(findCommandNames("fetch('/tag/add')", paths), []);
 });
 
 test('escapes, regexes after keywords and nested templates do not hide a typed name', () => {
@@ -96,7 +101,42 @@ test('escapes, regexes after keywords and nested templates do not hide a typed n
     "const d = 'after the nesting, /tag add';",
   ].join('\n');
   const flagged = stringLiterals(source)
-    .filter((literal) => findProblems(literal.text, paths).length > 0)
+    .filter((literal) => findCommandNames(literal.text, paths).length > 0)
     .map((literal) => literal.line);
   assert.deepEqual(flagged, [1, 3, 4, 5]);
+});
+
+test('every kind of layout symbol is reported, with what to use instead', () => {
+  for (const [text, kind] of [
+    ['──────────', 'box-drawing line'],
+    ['category MODERAÇÃO → FÓRUNS', 'arrow'],
+    ['• Levels: your XP', 'bullet'],
+    ['Suggestion #3 · Open', 'middle dot'],
+    ['Deleted — by a moderator', 'dash'],
+    ['How many messages (1–100)', 'dash'],
+  ] as const) {
+    const [problem] = findLayoutSymbols(text);
+    assert.ok(problem?.includes(kind), `${text}: ${problem}`);
+  }
+  assert.equal(findLayoutSymbols('a → b → c').length, 2, 'each occurrence counts');
+});
+
+test('emoji, Markdown lists and ordinary punctuation are fine', () => {
+  for (const text of [
+    '✅ now allowed: Send Messages',
+    '❌ denied, ➖ back to default, ⏳ open, 🕊️ unban',
+    '- Levels: your XP in each server.',
+    'Suggestion #3: Open (by <@1>), 50% done; see {/tag add}.',
+    'Ends <t:1:R>! Really?',
+  ]) {
+    assert.deepEqual(findLayoutSymbols(text), [], text);
+  }
+});
+
+test('a symbol in a comment is not bot text', () => {
+  const source = "// old → new\nconst a = 'fine';\nconst b = 'old → new';";
+  const flagged = stringLiterals(source)
+    .filter((literal) => findLayoutSymbols(literal.text).length > 0)
+    .map((literal) => literal.line);
+  assert.deepEqual(flagged, [3]);
 });

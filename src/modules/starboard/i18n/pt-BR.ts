@@ -9,7 +9,7 @@ export const starboardPtBR: Messages['starboard'] = {
     threshold: { name: 'minimo', description: 'Estrelas necessárias (padrão 3)' },
   },
   post: {
-    header: '⭐ **{count}** · {channel}',
+    header: '⭐ **{count}** em {channel}',
     jump: 'Ir para a mensagem',
   },
   replies: {

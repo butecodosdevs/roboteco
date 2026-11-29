@@ -47,7 +47,7 @@ function running(key: string): string | null {
 
 /** `abcd…wxyz`: enough to recognise a token without printing it. */
 const redact = (value: string) =>
-  value.length <= 12 ? '••••••••' : `${value.slice(0, 4)}…${value.slice(-4)}`;
+  value.length <= 12 ? '********' : `${value.slice(0, 4)}…${value.slice(-4)}`;
 
 @Injectable()
 export class PanelSettingsService {

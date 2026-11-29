@@ -166,7 +166,11 @@ const permissionState = (overwrite: PermissionOverwrites | undefined, flag: stri
   overwrite?.allow.has(flag as never) ? '✅' : overwrite?.deny.has(flag as never) ? '❌' : '➖';
 
 /** One entry per role or member whose overwrite changed, e.g. "<@&id>: SendMessages ➖→❌". */
-function overwriteChanges(before: ChannelWithOverwrites, after: ChannelWithOverwrites): string[] {
+function overwriteChanges(
+  tr: Tr,
+  before: ChannelWithOverwrites,
+  after: ChannelWithOverwrites,
+): string[] {
   const old = before.permissionOverwrites?.cache ?? new Map<string, PermissionOverwrites>();
   const now = after.permissionOverwrites?.cache ?? new Map<string, PermissionOverwrites>();
   const lines: string[] = [];
@@ -182,7 +186,7 @@ function overwriteChanges(before: ChannelWithOverwrites, after: ChannelWithOverw
     const changes = [...flags]
       .map((flag) => [flag, permissionState(a, flag), permissionState(b, flag)] as const)
       .filter(([, from, to]) => from !== to)
-      .map(([flag, from, to]) => `${flag} ${from}→${to}`);
+      .map(([flag, from, to]) => tr('logs.log.flagChange', { flag, from, to }));
     if (changes.length === 0) continue;
     const type = (b ?? a)?.type;
     const target =
@@ -305,10 +309,10 @@ export class LogsService {
     return actor?.reason ? tr('logs.log.withReason', { text, reason: quote(actor.reason) }) : text;
   }
 
-  /** Joins the sentence and its optional extras: "sentence · extra · extra". */
+  /** Joins the sentence and its optional extras: "sentence, extra, extra". */
   private details(text: string, extras: unknown[]): string {
     const parts = extras.filter((e): e is string => typeof e === 'string' && e.length > 0);
-    return [text, ...parts].join(' · ');
+    return [text, ...parts].join(', ');
   }
 
   async messageEdited(
@@ -730,7 +734,7 @@ export class LogsService {
         change('logs.log.changeUserLimit', show(userLimit(before)), show(userLimit(after))),
       );
     }
-    const overwrites = overwriteChanges(before, after);
+    const overwrites = overwriteChanges(tr, before, after);
     if (overwrites.length > 0) {
       changes.push(tr('logs.log.changeOverwrites', { changes: overwrites.join('; ') }));
     }

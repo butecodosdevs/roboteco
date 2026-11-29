@@ -38,7 +38,7 @@ export const moderationEnUS = {
       name: 'delete_messages',
       description: "How much of the user's recent messages to delete",
     },
-    count: { name: 'count', description: 'How many messages to scan and delete (1–100)' },
+    count: { name: 'count', description: 'How many messages to scan and delete (1 to 100)' },
     purgeUser: { name: 'user', description: 'Only delete messages from this user' },
     caseNumber: { name: 'case', description: 'Case number' },
     newReason: { name: 'reason', description: 'The new reason' },
@@ -143,7 +143,7 @@ export const moderationEnUS = {
     no: 'no',
   },
   log: {
-    caseTitle: 'Case #{case} · {action}',
+    caseTitle: 'Case #{case}: {action}',
     user: 'User',
     moderator: 'Moderator',
     reason: 'Reason',
