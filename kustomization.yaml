@@ -44,9 +44,10 @@ resources:
   - deploy/garage.yaml
   - deploy/backup.yaml
 
-# The panel front (`web/index.html` and `web/panel.css`) is generated from here,
-# from the very directory it is written in. Before this there was a copy in the
-# infra repo, kept aligned by a script, because kustomize does not cross a
+# The panel front is generated from here, from the very directory it is written
+# in: `front/` is the source, `pnpm --filter front run build` writes
+# `web/index.html`, `web/app.js` and `web/app.css`. Before this there was a copy
+# in the infra repo, kept aligned by a script, because kustomize does not cross a
 # repository boundary — and the copy drifted in silence whenever someone forgot
 # to run the script.
 #
@@ -63,9 +64,13 @@ resources:
 # /app/web/index.html` against `md5 -q web/index.html`.
 configMapGenerator:
   - name: roboteco-web
+    # Three files with fixed names, never content hashes: `src/core/http.ts`
+    # serves `web/` from disk and its name allowlist is `/^[\w.-]+$/`, and a
+    # stable name is what lets the kubelet swap one file in a running pod.
     files:
       - web/index.html
-      - web/panel.css
+      - web/app.js
+      - web/app.css
     options:
       disableNameSuffixHash: true
 
