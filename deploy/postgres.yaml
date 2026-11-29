@@ -1,0 +1,135 @@
+# postgres — o banco do roboteco, dentro do namespace dele.
+#
+# ## Por que um banco próprio, e não o `persistence/postgres`
+#
+# O `roboteco` é um produto com dono próprio (`butecodosdevs/roboteco`). Rodar
+# num banco compartilhado significa que um `DROP DATABASE` de outro app, um
+# upgrade de major ou um `pg_dumpall` mal feito alcança o bot. Um Postgres
+# dedicado custa 512Mi de RAM num nó com 44% em uso e devolve isolamento de
+# verdade: o namespace inteiro sobe e desce junto, sem tocar em ninguém.
+#
+# ## Por que `Recreate`
+#
+# `local-path` é RWO e dois processos no mesmo PGDATA corrompem. Mesma razão do
+# `deploy/valkey` ao lado.
+#
+# ## `POSTGRES_PASSWORD` e a primeira subida
+#
+# Numa subida com o PVC vazio o entrypoint roda `initdb` e usa
+# `POSTGRES_USER`/`POSTGRES_PASSWORD` para criar o superusuário. Com o PGDATA
+# já populado essas variáveis são ignoradas (a senha real está em `pg_authid`),
+# mas precisam existir: sem elas um PVC recriado do zero falharia alto, que é
+# melhor que subir um banco sem autenticação.
+#
+# O `DATABASE_URL` do bot aponta para cá com um role `roboteco` criado no script
+# do Secret — o superusuário abaixo não é o que o bot usa.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  labels:
+    app.kubernetes.io/name: postgres
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      # O banco tem 9MB hoje. 5Gi é folga de anos: `command_usage` e
+      # `auth_session` são as únicas tabelas que crescem, e crescem devagar.
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+    spec:
+      securityContext:
+        # A imagem oficial roda como root para poder `chown` no PGDATA e depois
+        # `exec gosu postgres`. Não forçar UID aqui.
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          # Mesma versão do `compose.prod.yaml`, para que dev e cluster não
+          # divirjam em comportamento de servidor.
+          image: postgres:18-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_DB
+              value: roboteco
+            - name: POSTGRES_USER
+              value: roboteco
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres
+                  key: POSTGRES_PASSWORD
+            # Sem isto o Postgres usa o default da imagem
+            # (`/var/lib/postgresql`) e o volume em `.../data` ficaria fora do
+            # PVC.
+            - name: PGDATA
+              value: /var/lib/postgresql/data
+          ports:
+            - name: postgres
+              containerPort: 5432
+          # `pg_isready` prova que o servidor aceita conexão, não que o dado
+          # certo está lá — um PGDATA vazio inicializado agora também responde
+          # ready. O que prova o dado é a migração do initContainer e o backup
+          # diário.
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "roboteco", "-d", "roboteco"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "roboteco", "-d", "roboteco"]
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    # `name: postgres` porque o kube-proxy casa Service e EndpointSlice por
+    # NOME de porta. É o mesmo nome que o `DATABASE_URL` do bot espera resolver.
+    - name: postgres
+      port: 5432
+      targetPort: postgres

@@ -1,0 +1,47 @@
+# Ingress `roboteco` — o painel em `roboteco.giomartins.dev`.
+#
+# ## Por que precisa de Ingress, e não só ClusterIP
+#
+# O painel é uma UI de browser. ClusterIP só existe dentro da rede do cluster, e
+# ninguém vai fazer `kubectl port-forward` para administrar o bot no dia a dia.
+# O NIC já é dono da :80 pública (`hostNetwork`), e o Cloudflare termina o TLS na
+# borda — o mesmo caminho de todo host do `giomartins.dev`.
+#
+# ## Por que SEM `nginx.org/websocket-services`
+#
+# O painel é HTTP puro: as páginas são `fetch` curto e o login é um redirect do
+# Discord. A annotation emite `Connection $connection_upgrade`, cujo map global do
+# NIC resolve para `close` em request que não é upgrade — foi o que produzia 400
+# intermitente no 9router. Aqui não há SSE nem WS, então ela só custaria.
+#
+# ## Por que o corpo é limitado
+#
+# O maior corpo que o painel manda é a lista de e-mails da allowlist: dezenas de
+# bytes. O default do NIC (1m) já é folgado; declarar `client-max-body-size` seria
+# uma linha para uma regra que não precisa existir.
+#
+# ## Cloudflare Access: NÃO
+#
+# O painel já tem login próprio (Discord via better-auth) e uma allowlist checada
+# a cada request. Pôr o Access na frente criaria dois redirects de login em
+# sequência — o segundo nunca fecha, como aconteceu com o `relay`. O host entra em
+# `excluded_hostnames` (`infra/terraform/variables.tf`), com o porquê na linha.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ing-roboteco
+  labels:
+    app.kubernetes.io/name: roboteco
+spec:
+  ingressClassName: nic
+  rules:
+    - host: roboteco.giomartins.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: roboteco
+                port:
+                  number: 3000

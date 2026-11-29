@@ -1,0 +1,183 @@
+# garage — o object storage do bot, dentro do namespace dele.
+#
+# ## Por que Garage, e não o `persistence/minio`
+#
+# É o que o `compose.prod.yaml` sobe, então dev e produção rodam o mesmo
+# software. E, como o `postgres` ao lado, o namespace sobe e desce inteiro: um
+# `mc rm --recursive` de outro app não alcança o bucket do bot.
+#
+# ## Layout, chave e bucket: duas flags, nenhum Job
+#
+# A configuração "de verdade" do Garage é explícita — atribuir layout ao nó,
+# criar bucket, importar chave. A partir da v2.3.0 as duas flags abaixo fazem
+# tudo no primeiro boot:
+#
+#   --single-node     aplica o layout de um nó só, sem replicação
+#   --default-bucket  cria a chave e o bucket a partir das GARAGE_DEFAULT_*.
+#                     Implica --default-access-key.
+#
+# A versão anterior deste arquivo usava só `--single-node` e esperava que o
+# bucket nascesse das variáveis. Ele não nasce: sem `--default-bucket`, o
+# Garage aplica o layout e para aí. O sintoma é silencioso — o bot sobe, loga
+# e só quebra no primeiro upload.
+#
+# A tentativa de resolver isso com um Job foi descartada: a imagem é `scratch`
+# (só `/garage`, sem `/bin/sh`), então um Job com script não roda. As flags
+# eliminam o Job e a classe de erro de idempotência que ele traria.
+#
+# ## Estado
+#
+# `replication_factor = 1` e um único nó: object store de conveniência para um
+# bot, não um cluster de três zonas. O PVC guarda metadata e dados; os dois
+# morrem com o namespace.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: garage-config
+  labels:
+    app.kubernetes.io/name: garage
+data:
+  # Mesmas chaves do `garage.toml` do repositório do bot.
+  garage.toml: |
+    metadata_dir = "/var/lib/garage/meta"
+    data_dir = "/var/lib/garage/data"
+    db_engine = "lmdb"
+    replication_factor = 1
+
+    rpc_bind_addr = "[::]:3901"
+    # `127.0.0.1` e NÃO o nome do Service. Com o Service aqui, o endereço RPC
+    # só resolve depois que o pod está `Ready`, e o pod só fica `Ready` quando
+    # o RPC responde — um ciclo em que o probe nunca passa. É um nó só, então
+    # o "endereço público" do nó é ele mesmo.
+    rpc_public_addr = "127.0.0.1:3901"
+
+    [s3_api]
+    s3_region = "garage"
+    api_bind_addr = "[::]:3900"
+    root_domain = ".s3.garage.localhost"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: garage-data
+  labels:
+    app.kubernetes.io/name: garage
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      # O bot não escreve nada no S3 hoje (`src/storage` existe, mas ninguém
+      # importa). 5Gi é o teto do que o painel poderia jogar ali sem virar
+      # problema de disco.
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garage
+  labels:
+    app.kubernetes.io/name: garage
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: garage
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: garage
+    spec:
+      securityContext:
+        # A imagem cria os diretórios de dados como root; `runAsUser` fica de
+        # fora para o entrypoint poder `chown` um PVC recém-criado.
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: garage
+          image: dxflrs/garage:v2.6.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: GARAGE_RPC_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: garage
+                  key: GARAGE_RPC_SECRET
+            # Nomes exatos que `--default-bucket` lê. O Secret já tem os dois
+            # valores, então o bot e o Garage concordam na credencial sem
+            # ninguém copiar nada à mão.
+            - name: GARAGE_DEFAULT_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: roboteco
+                  key: S3_ACCESS_KEY_ID
+            - name: GARAGE_DEFAULT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: roboteco
+                  key: S3_SECRET_ACCESS_KEY
+            - name: GARAGE_DEFAULT_BUCKET
+              value: roboteco
+          command: ["/garage", "server", "--single-node", "--default-bucket"]
+          ports:
+            - name: s3
+              containerPort: 3900
+            - name: rpc
+              containerPort: 3901
+          readinessProbe:
+            exec:
+              # `garage status` fala com o próprio processo pelo socket RPC e
+              # falha enquanto o layout não existe — que é exatamente a
+              # pergunta da readiness: dá para servir S3?
+              command: ["/garage", "status"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["/garage", "status"]
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 4
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/garage.toml
+              subPath: garage.toml
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/garage
+      volumes:
+        - name: config
+          configMap:
+            name: garage-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: garage-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: garage
+  labels:
+    app.kubernetes.io/name: garage
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: garage
+  ports:
+    - name: s3
+      port: 3900
+      targetPort: s3
+    - name: rpc
+      port: 3901
+      targetPort: rpc

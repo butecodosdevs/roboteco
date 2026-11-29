@@ -1,0 +1,19 @@
+# Service `roboteco` — ClusterIP + Ingress em `roboteco.giomartins.dev`.
+#
+# O mesmo processo serve o painel (HTML/CSS/JS de `web/`) e a API
+# (`/api/panel/*`, `/api/auth/*`): não há front separado, então um Service só
+# basta. A porta é a `HEALTH_PORT` da imagem (3000) — o nome "health" ficou do
+# Dockerfile, mas quem escuta ali é o servidor HTTP inteiro.
+apiVersion: v1
+kind: Service
+metadata:
+  name: roboteco
+  labels:
+    app.kubernetes.io/name: roboteco
+spec:
+  selector:
+    app.kubernetes.io/name: roboteco
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

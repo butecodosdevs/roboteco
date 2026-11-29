@@ -1,0 +1,76 @@
+# roboteco — o bot do Discord da comunidade + o painel web de administração.
+#
+# ## Por que o kustomization mora na RAIZ do repo
+#
+# `configMapGenerator` recusa arquivo fora do diretório do kustomization:
+#
+#   error: security; file '/…/web/index.html' is not in or below '/…/deploy'
+#
+# O front mora em `web/` (é código de aplicação, versionado junto do `src/` que
+# o serve) e os manifests em `deploy/`. A única forma de gerar o ConfigMap do
+# front sem copiar o arquivo é o kustomization ficar acima dos dois — por isso
+# este arquivo está aqui e não em `deploy/`.
+#
+# ## Por que o namespace é o ambiente inteiro
+#
+# Postgres, Garage (object storage), Valkey, o backup diário e o PVC do painel
+# são todos deste app. Nada é compartilhado com `persistence/`, então subir ou
+# destruir o bot não toca em nenhum outro workload do cluster.
+#
+# ## O que NÃO está aqui, de propósito
+#
+# - **Job de migração**: o `initContainer` do Deployment roda
+#   `dist/db/migrate.js` antes do bot subir, e o migrator do drizzle é
+#   idempotente. Um Job separado teria que ser reaplicado a cada migração nova,
+#   e um Job que o ArgoCD já aplicou não muda com `kubectl apply`.
+# - **Job de deploy-commands**: o comando é dado uma vez por mudança de
+#   comando, e um Job no git rodaria de novo a cada sync. Ver o README para o
+#   `kubectl exec` que faz isso.
+#
+# Ver `deploy/deployment.yaml` para o porquê de cada env e do volume.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: roboteco
+
+resources:
+  - deploy/deployment.yaml
+  - deploy/service.yaml
+  - deploy/ingress.yaml
+  - deploy/redis.yaml
+  - deploy/postgres.yaml
+  - deploy/garage.yaml
+  - deploy/backup.yaml
+
+# O front do painel (`web/index.html` e `web/panel.css`) é gerado daqui, do
+# mesmo diretório em que ele é escrito. Antes disso existia uma cópia no repo de
+# infra, sincronizada por um script, porque o kustomize não atravessa fronteira
+# de repositório — e a cópia divergia em silêncio quando alguém esquecia de
+# rodar o script.
+#
+# ## Por que sem hash no nome
+#
+# Com hash, editar `index.html` renomeia o ConfigMap e o kustomize reescreve a
+# referência no Deployment — o pod reinicia. Isso é exatamente o que esta
+# mudança existe para evitar: o bot não deve reconectar o gateway do Discord
+# porque uma linha de CSS mudou. Sem hash, o ArgoCD aplica o ConfigMap no lugar
+# e o kubelet troca o arquivo no pod que está de pé, em ~60s.
+#
+# O preço: o `kubectl rollout status` não diz nada sobre o front, porque não há
+# rollout. A conferência é `kubectl -n roboteco exec deploy/roboteco -- md5sum
+# /app/web/index.html` contra `md5 -q web/index.html`.
+configMapGenerator:
+  - name: roboteco-web
+    files:
+      - web/index.html
+      - web/panel.css
+    options:
+      disableNameSuffixHash: true
+
+# `labels` e não `commonLabels`: o segundo também reescreve os SELECTORS (do
+# Deployment e dos Services), e selector de Deployment é imutável — uma label
+# nova aqui depois vira `field is immutable` no primeiro sync. `labels.pairs`
+# pinta só metadata, que é o que se quer.
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: giomartins

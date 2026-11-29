@@ -1,0 +1,106 @@
+# valkey — o cache do bot (sessões de plugin, contadores de drop, KV).
+#
+# ## Por que mora aqui, e não em `persistence`
+#
+# É cache, não estado: o `compose.prod.yaml` roda `--save "" --appendonly no`, e
+# nada no código depende de uma chave sobreviver a um restart. Um namespace de
+# persistência é para o que precisa ser restaurado de um backup.
+#
+# ## Por que SEM senha
+#
+# ClusterIP puro, dentro de um namespace que só tem este app. A senha exigiria um
+# Secret a mais e um script de bootstrap por namespace para guardar dado que se
+# reconstrói sozinho. `ponytail:` teto conhecido — se algum dia este cache
+# guardar algo com dono (sessão de usuário, fila), a senha entra junto com o
+# `VALKEY_URL` no Secret.
+#
+# ## `--maxmemory-policy allkeys-lru`
+#
+# Despejar a chave mais velha é o comportamento certo para cache. `noeviction`
+# faria escrita falhar quando estoura, e um erro de cache não deve virar erro de
+# comando no Discord.
+#
+# ## Sem PVC, pelo mesmo motivo do `--save ""`
+#
+# Um volume para guardar o que expira é um volume para restaurar sem motivo.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valkey
+  labels:
+    app.kubernetes.io/name: valkey
+    app.kubernetes.io/component: cache
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: valkey
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: valkey
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: valkey
+          # Mesma versão do compose (`valkey/valkey:9.2.1-alpine`), fixada por
+          # tag porque é imagem pública: o `bump-digest.sh` só reescreve o que
+          # aponta para o registry interno.
+          image: valkey/valkey:9.2.1-alpine
+          args:
+            - valkey-server
+            - --save
+            - ""
+            - --appendonly
+            - "no"
+            - --maxmemory
+            - 128mb
+            - --maxmemory-policy
+            - allkeys-lru
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["valkey-cli", "ping"]
+            initialDelaySeconds: 2
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["valkey-cli", "ping"]
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: valkey
+  labels:
+    app.kubernetes.io/name: valkey
+    app.kubernetes.io/component: cache
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: valkey
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis

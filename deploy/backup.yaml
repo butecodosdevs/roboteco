@@ -1,0 +1,180 @@
+# pg-backup — dump diário do Postgres do roboteco.
+#
+# ## Por que aqui dentro, e não no `persistence/pg-backup`
+#
+# Aquele job lê `secret/postgres` de lá e dumpa TODAS as bases daquele servidor.
+# Este banco é outro servidor, em outro namespace, então o job tem que morar
+# aqui: `secretKeyRef` não cruza namespace.
+#
+# ## Por que `pg_dump` e não um snapshot do PVC
+#
+# `local-path` não tem snapshot. Um `tar` do PGDATA com o servidor rodando copia
+# páginas no meio de uma escrita e produz um backup que só falha no restore —
+# o pior resultado possível. `pg_dump` lê por transação e o arquivo é provado
+# legível logo depois, com `pg_restore --list`.
+#
+# ## O que ele NÃO protege
+#
+# Falha de disco. O destino é o Garage, que mora no MESMO nó e no MESMO disco
+# (`local-path`). Se o disco morrer, banco e backup morrem juntos. Trocar o
+# destino para Backblaze B2/R2 é uma variável de ambiente e uma credencial — não
+# foi feito porque exigiria conta fora do cluster, e um backup local ainda vale
+# infinitamente mais que nenhum.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pg-backup
+  labels:
+    app.kubernetes.io/name: pg-backup
+spec:
+  schedule: "0 3 * * *"
+  timeZone: America/Sao_Paulo
+  # Duas execuções sobrepostas dumparia a mesma base duas vezes e escreveriam
+  # dois prefixos. O segundo não acrescenta backup, só disco.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: pg-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: dump
+              # `pg_dump` vem na imagem do Postgres; é a mesma tag do
+              # `deploy/postgres`, já no nó.
+              image: postgres:18-alpine
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  echo "== dump =="
+                  pg_dump -Fc -d "$PGDATABASE" -f /backup/roboteco.dump
+
+                  # Prova que o arquivo é um dump legível, não só um arquivo.
+                  # Um backup de 0 bytes com exit 0 ocupa o lugar de um bom e só
+                  # se revela no restore.
+                  pg_restore --list /backup/roboteco.dump > /dev/null
+                  echo "   ok: $(wc -c < /backup/roboteco.dump) bytes"
+
+                  # Roles, que `pg_dump` não leva: restaurar num cluster limpo
+                  # falha por role inexistente, no meio, com banco pela metade.
+                  pg_dumpall --globals-only -f /backup/globals.sql
+                  echo "   ok: $(wc -c < /backup/globals.sql) bytes"
+
+                  total=$(wc -c /backup/*.dump | tail -1 | awk '{print $1}')
+                  if [ "${total:-0}" -lt 1024 ]; then
+                    echo "ERRO: dump implausível ($total bytes)" >&2
+                    exit 1
+                  fi
+              env:
+                - name: PGHOST
+                  value: postgres
+                - name: PGUSER
+                  value: roboteco
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres
+                      key: POSTGRES_PASSWORD
+                - name: PGDATABASE
+                  value: roboteco
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: upload
+              # `mc` vem na imagem do MinIO que já está no nó e fala S3 com o
+              # Garage sem nenhuma configuração extra.
+              image: registry.giomartins.dev:5000/minio:RELEASE.2025-09-07T16-13-09Z
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  mc alias set destino "$S3_ENDPOINT" "$S3_ACCESS_KEY_ID" "$S3_SECRET_ACCESS_KEY"
+
+                  # Prefixo por execução: duas rodadas no mesmo dia geram dois
+                  # backups e nenhum sobrescreve o outro.
+                  #
+                  # O bucket é o `roboteco`, o mesmo que o app usa — e NÃO um
+                  # `pg-backup` próprio. `--default-bucket` cria UM bucket, com
+                  # a chave do Secret, e essa chave só tem permissão nele:
+                  # `mc mb` num terceiro nome falha com AccessDenied, que foi o
+                  # que a primeira execução mostrou. O prefixo `pg-backup/`
+                  # separa o que é backup do que é dado do app.
+                  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+                  echo "== upload: $stamp =="
+                  mc cp --recursive /backup/ "destino/$S3_BUCKET/pg-backup/$stamp/"
+
+                  # Retenção por IDADE, não por contagem: cinco rodadas no mesmo
+                  # dia ficam todas dentro da janela.
+                  echo "== retenção: 14 dias =="
+                  mc rm --recursive --force --older-than 14d "destino/$S3_BUCKET/pg-backup/" || true
+
+                  echo "== estado do bucket =="
+                  mc ls --recursive "destino/$S3_BUCKET/pg-backup/" | tail -20
+              env:
+                - name: S3_BUCKET
+                  value: roboteco
+                - name: S3_ENDPOINT
+                  value: http://garage:3900
+                - name: S3_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: roboteco
+                      key: S3_ACCESS_KEY_ID
+                - name: S3_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: roboteco
+                      key: S3_SECRET_ACCESS_KEY
+                # `mc` grava config no HOME; com rootfs read-only isso aponta
+                # para um caminho inexistente.
+                - name: MC_CONFIG_DIR
+                  value: /tmp/.mc
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            # O dump vive entre os dois containers e morre com o pod. PVC aqui
+            # só ocuparia disco com algo que já foi para o bucket.
+            - name: backup
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
