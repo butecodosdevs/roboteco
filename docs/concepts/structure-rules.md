@@ -2,11 +2,12 @@
 
 ## What it is
 
-The project layout is checked by the linter. `pnpm lint` runs two checkers after Biome's normal rules:
+The project layout is checked by the linter. `pnpm lint` runs three checkers after Biome's normal rules:
 - **Per file**: Biome, using `biome-plugins/structure.grit`. Results also show in the editor.
 - **Across files**: `scripts/lint-structure.ts`, also available as `pnpm lint:structure`.
+- **Command names in text**: `scripts/lint-command-refs.ts` (`pnpm lint:commands`) loads the real command definitions and fails on a command name typed into a string instead of `{/path}` ([i18n](i18n.md#commands-in-messages)).
 
-Either one fails the run with a `path:line` message.
+Each one fails the run with a `path:line` message.
 
 ## What it's for
 
@@ -55,6 +56,10 @@ They are caught before review, by people and AI agents alike.
 - Commands, context menus, components, events and jobs are listed in their module, subcommands in their command or group, groups in their command, and every module is reachable from `AppModule`.
 - Every service is injected somewhere.
 - A module with commands has an `i18n/` file for every language, each registered in `src/i18n/locales/`.
+
+**Style**
+
+- Embeds have no color: `.setColor(...)`, and a `color` key written into `new EmbedBuilder({ ... })` or `EmbedBuilder.from({ ... })`, are errors ([embeds](commands.md#embeds)).
 
 The cross-file checker reads imports and decorator lists from the text, so keep files formatted with `pnpm format`.
 

@@ -20,7 +20,6 @@ export function renderPicker(
   const tr = translator(guild.preferredLocale);
   const available = roles.filter((r) => guild.roles.cache.has(r.roleId));
   const embed = new EmbedBuilder()
-    .setColor(0x5865f2)
     .setTitle(tr('roles.picker.title'))
     .setDescription(
       [

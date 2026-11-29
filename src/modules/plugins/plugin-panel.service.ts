@@ -1,12 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { Injectable, inject, isBuiltInCommand, type RegisteredCommand } from '@/core';
+import { Injectable, inject, isBuiltInCommand } from '@/core';
 import { PanelCatalogService } from '@/modules/panel/panel-catalog.service';
 import { PanelTogglesService } from '@/modules/panel/panel-toggles.service';
 import { PanelUsageService } from '@/modules/panel/panel-usage.service';
 import type { PluginSource } from './plugin-build.service';
 import { PluginBuildService } from './plugin-build.service';
-import { PluginDeployService } from './plugin-deploy.service';
 import type { LoadedPlugin } from './plugin-engine.service';
 import { PluginEngineService } from './plugin-engine.service';
 import { PluginManifestService } from './plugin-manifest.service';
@@ -67,9 +66,9 @@ export interface PluginDeploy {
 export class PluginPanelService {
   private readonly registry = inject(PluginRegistryService);
   private readonly state = inject(PluginStateService);
+  private toggling: Promise<unknown> = Promise.resolve();
   private readonly engine = inject(PluginEngineService);
   private readonly manifests = inject(PluginManifestService);
-  private readonly deployer = inject(PluginDeployService);
   private readonly builder = inject(PluginBuildService);
   private readonly toggles = inject(PanelTogglesService);
   private readonly usage = inject(PanelUsageService);
@@ -166,7 +165,18 @@ export class PluginPanelService {
    * purpose: they live in the reviewed registry, and the panel has no route that writes them.
    * Both directions publish, so "activated" and "in Discord" cannot drift apart.
    */
-  async update(id: string, changes: { enabled?: boolean }): Promise<PluginDeploy> {
+  update(id: string, changes: { enabled?: boolean }): Promise<PluginDeploy> {
+    // One toggle at a time: a reload in the middle of another toggle's publish would send a list
+    // missing the plugins still loading.
+    const run = this.toggling.then(() => this.setPluginEnabled(id, changes));
+    this.toggling = run.catch(() => undefined);
+    return run;
+  }
+
+  private async setPluginEnabled(
+    id: string,
+    changes: { enabled?: boolean },
+  ): Promise<PluginDeploy> {
     const definitions = await this.registry.definitions();
     const current = definitions.find((definition) => definition.id === id);
     if (!current) throw new Error(`not_in_registry: ${id}`);
@@ -193,19 +203,10 @@ export class PluginPanelService {
    * deleted from Discord. Turned-off commands stay in and answer that they are off.
    */
   async deploy(id?: string): Promise<PluginDeploy> {
-    const body: RegisteredCommand[] = [...this.catalog.commands()];
-    let plugin: number | null = null;
-    for (const loaded of this.registry.all()) {
-      const specs: RegisteredCommand[] = [
-        ...loaded.commands.map((spec): RegisteredCommand => this.manifests.toCommandJSON(spec)),
-        ...loaded.contextMenus.map(
-          (spec): RegisteredCommand => this.manifests.toContextMenuJSON(spec),
-        ),
-      ];
-      body.push(...specs);
-      if (loaded.id === id) plugin = specs.length;
-    }
-    if (id && plugin === null) throw new Error(`not_loaded: ${id}`);
-    return { ...(await this.deployer.deploy(body)), plugin };
+    const loaded = id ? this.registry.get(id) : undefined;
+    if (id && !loaded) throw new Error(`not_loaded: ${id}`);
+    const published = await this.catalog.publish();
+    const plugin = loaded ? loaded.commands.length + loaded.contextMenus.length : null;
+    return { commands: published.commands, guild: published.scope, plugin };
   }
 }

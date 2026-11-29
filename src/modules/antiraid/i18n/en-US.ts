@@ -17,7 +17,7 @@ export const antiraidEnUS = {
   replies: {
     configured: 'Lockdown triggers at {joins} joins within {seconds}s.',
     disabled: 'Automatic lockdown disabled.',
-    locked: 'Server locked down. Run /antiraid unlock when it is over.',
+    locked: 'Server locked down. Run {/antiraid unlock} when it is over.',
     alreadyLocked: 'The server is already locked down.',
     unlocked: 'Lockdown lifted.',
     notLocked: 'The server is not locked down.',

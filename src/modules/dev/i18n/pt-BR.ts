@@ -89,7 +89,7 @@ export const devPtBR = {
     unused: 'Não usado por este cenário, ignorado: {options}.',
     received: 'Recebido.',
     recordingOn:
-      'Gravando este servidor em tests/fixtures/discord. Use /dev fidelidade, o painel dele e os menus Fidelidade, depois faça os eventos que quer cobrir.',
+      'Gravando este servidor em tests/fixtures/discord. Use {/dev fidelity}, o painel dele e os menus Fidelidade, depois faça os eventos que quer cobrir.',
     recordingOff: 'Gravação parada. {count} arquivos novos.',
     notRecording: 'Não está gravando.',
     emitted: '`{event}` disparado.',

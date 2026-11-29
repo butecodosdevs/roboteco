@@ -48,7 +48,6 @@ export class SetupSubcommand {
       .send({
         embeds: [
           new EmbedBuilder()
-            .setColor(0x2ecc71)
             .setTitle(t(locale, 'verification.panel.title'))
             .setDescription(t(locale, 'verification.panel.description')),
         ],

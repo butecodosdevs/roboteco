@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `postgres`, `garage`, `valkey` | Database, file storage and cache. No host ports, so only the other containers can reach them. Valkey keeps nothing on disk and evicts expiring keys past 256 MB | always |
 | `migrate` | `node dist/db/migrate.js`, applying the migrations in `drizzle/` | once per `up`, before the bot starts |
-| `deploy-commands` | `node dist/deploy-commands.js`, uploading slash commands and right-click menus | once per `up`, after migrations |
+| `deploy-commands` | `node dist/deploy-commands.js`, uploading slash commands and right-click menus. The bot also does this on boot when the list changed, so this mostly records the hash | once per `up`, after migrations |
 | `bot` | `node dist/index.js`. Health checks on port 3000 are published on the host, so they're reachable over Tailscale | always, restarted on crash |
 | `backup` | `pg_dump` into `./backups/` on a schedule | always |
 

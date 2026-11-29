@@ -5,7 +5,7 @@ import {
   AutoModerationRuleTriggerType,
   type Guild,
 } from 'discord.js';
-import { Injectable } from '@/core';
+import { commandText, Injectable } from '@/core';
 import { getGuildSettings } from '@/db';
 import { t } from '@/i18n';
 
@@ -76,7 +76,9 @@ export class AutomodService {
         triggerMetadata,
         actions,
         enabled: true,
-        reason: 'Created with /automod',
+        reason: t(guild.preferredLocale, 'automod.audit.created', {
+          command: commandText('automod', guild.preferredLocale),
+        }),
       });
       return 'created';
     } catch (error) {

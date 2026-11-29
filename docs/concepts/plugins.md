@@ -194,6 +194,7 @@ The bot checks at load time that a plugin exports what its manifest needs: `hand
 
 Discord's limits are checked:
 - **Messages:** 2000-character content, up to 10 embeds (6000 characters each).
+- **Embed color is ignored.** The bot's embeds are ghost-themed ([embeds](commands.md#embeds)), so a plugin's `color` is accepted and dropped. The Rust SDK marks `Embed::color` as deprecated, and the Go SDK's `Embed.Color` says the same.
 - **Components:** up to 5 rows. A row holds up to 5 buttons (`primary`, `secondary`, `success`, `danger`, or `link` with a `url`) or one select menu (`string` with up to 25 options, or `user`, `role`, `channel`).
 - **Ids:** component ids are the plugin's own, up to 60 characters of `[A-Za-z0-9_:.-]`. The bot prefixes them with the plugin's id (`plg:<plugin>:<id>`) and routes clicks back to the plugin that made them.
 - **Mentions** in anything a plugin posts never ping.
@@ -430,7 +431,6 @@ func handleEvent() int32 {
 			congrats := roboteco.Embed{
 				Title:       "🎉 Level up!",
 				Description: fmt.Sprintf("<@%s> reached level **%d**.", up.UserID, up.Level),
-				Color:       0x57F287,
 			}
 			_, err = roboteco.Messages.Send(channel, roboteco.Message{Embeds: []roboteco.Embed{congrats}})
 			return err

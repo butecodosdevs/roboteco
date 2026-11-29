@@ -20,7 +20,6 @@ export function renderGiveaway(
   const tr = translator(guild.preferredLocale);
   const ended = giveaway.endedAt !== null;
   const embed = new EmbedBuilder()
-    .setColor(ended ? 0x95a5a6 : 0xe91e63)
     .setTitle(tr('giveaways.embed.title', { prize: giveaway.prize }))
     .setDescription(
       [

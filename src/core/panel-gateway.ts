@@ -7,6 +7,7 @@ import {
   type RESTPostAPIContextMenuApplicationCommandsJSONBody,
 } from 'discord.js';
 import { t } from '@/i18n';
+import type { PublishResult } from './command-publish';
 
 /** A slash command or a context menu, as Discord needs it to be registered. */
 export type RegisteredCommand =
@@ -41,6 +42,8 @@ export interface PanelGateway {
     catalog: RegisteredCommand[];
     builtIn: string[];
     owners: Record<string, string>;
+    /** Publishes the full command list to Discord, the same way the boot sync does. */
+    publish: () => Promise<PublishResult>;
   }): void;
 }
 

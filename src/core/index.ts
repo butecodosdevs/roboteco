@@ -7,6 +7,14 @@ export {
   Subcommand,
   SubcommandGroup,
 } from './command';
+export { commandMention, commandText } from './command-mention';
+export {
+  commandSet,
+  hashCommands,
+  type PublishOptions,
+  type PublishResult,
+  publishCommands,
+} from './command-publish';
 export {
   Button,
   customId,
@@ -52,6 +60,7 @@ export {
   type OnGuildRemove,
   type OnReady,
   type OnUserErase,
+  type PublishedCommand,
   resolveApp,
 } from './module';
 export type { RegisteredCommand } from './panel-gateway';

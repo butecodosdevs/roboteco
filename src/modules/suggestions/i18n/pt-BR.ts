@@ -21,7 +21,7 @@ export const suggestionsPtBR: Messages['suggestions'] = {
   replies: {
     posted: 'Sua sugestão foi postada em {channel}.',
     notConfigured:
-      'As sugestões ainda não foram configuradas. Peça a um moderador para usar /sugestoes canal.',
+      'As sugestões ainda não foram configuradas. Peça a um moderador para usar {/suggestions channel}.',
     channelSet: 'As sugestões serão postadas em {channel}.',
     notFound: 'A sugestão #{id} não existe.',
     decided: 'Sugestão #{id} marcada como {status}.',
