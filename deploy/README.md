@@ -175,16 +175,26 @@ wins over the Secret whenever it exists, so editing in the panel works without
 touching the Secret. The reverse does not hold: changing the Secret does not
 override an existing file.
 
-### Plugins: `.wasm` does not ship in the image
+### Plugins: `.wasm` is built by the image
 
-`plugins/dist/*.wasm` is built by `scripts/build-plugins.sh` and is in
-`.gitignore`. The image copies only `registry.json`, so in the cluster every plugin
-shows up as "did not load: ENOENT" and no plugin command is registered. The
-built-in commands (the bot's modules) work normally.
+`plugins/dist/*.wasm` is a build artifact and is in `.gitignore`. The Dockerfile's
+`plugins` stage compiles every directory under `plugins/` that has a
+`Cargo.toml` (skipping `fixtures/` and `sdk/`) and copies the result into
+`plugins/dist` in the runtime layer. Nothing has to be committed for a plugin to
+reach the cluster: the source under `plugins/` is the whole input.
 
-To get a plugin into the cluster, the path is the repository: build the `.wasm`,
-commit it (removing the `plugins/dist/` line from `.gitignore`) and rebuild the
-image. Installing a plugin from the panel is not supported by design.
+`plugins/registry.json` is what decides whether a built module is loaded. An entry
+whose `wasm` path is missing from the image shows up in the panel as "did not
+load: ENOENT" and registers no command; a registry with `{"plugins": []}` loads
+nothing at all, which is also what the bot logs (`No plugins installed`).
+
+Installing a plugin from the panel is not supported by design: granting a plugin
+permissions is a reviewed diff in `registry.json`, not a runtime action.
+
+A plugin command only appears in Discord after
+`node --enable-source-maps dist/deploy-commands.js` runs: the manifest is read
+from the `.wasm` at that moment, and the plugin commands are part of the bulk
+`PUT` that replaces the whole command set.
 
 ### Restart from the panel
 

@@ -115,4 +115,8 @@ Garage data (uploaded files) lives in the `garage-data` volume. Back that up wit
 
 ### Plugins
 
-No plugins are installed in releases: the image ships the empty `plugins/registry.json`, and the plugins in `plugins/` are examples. Installing one in production means adding it to the registry and building its WASM into the image (see [plugins](../concepts/plugins.md)).
+`plugins/registry.json` ships with the repository's own `hello` plugin, and the
+Dockerfile's `plugins` stage builds its `.wasm` into the image — so `/hello`,
+`/hello-world` and the rest of that plugin are live after a deploy. Adding another
+plugin means an entry in `registry.json` plus its source under `plugins/` (see
+[plugins](../concepts/plugins.md)).
