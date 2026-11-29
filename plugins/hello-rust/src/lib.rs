@@ -17,6 +17,10 @@ pub fn manifest() -> FnResult<Json<Manifest>> {
                     .option(OptionSpec::string("style", "How to say it").autocomplete().localized("pt-BR", "estilo", "Como dizer")),
             )
             .command(
+                CommandSpec::new("hello-world", "Say hello world to whoever ran it")
+                    .localized("pt-BR", "ola-mundo", "Diz olá mundo para quem rodou"),
+            )
+            .command(
                 CommandSpec::new("count", "Count how many times you ran this")
                     .localized("pt-BR", "contar", "Conta quantas vezes você usou isto"),
             )
@@ -42,6 +46,7 @@ pub fn handle_command(Json(cmd): Json<Command>) -> FnResult<Json<Response>> {
         },
         (Kind::MessageMenu, _) => quote(&cmd),
         (_, "hello") => hello(&cmd),
+        (_, "hello-world") => hello_world(&cmd),
         (_, "count") => Response::reply(counter(&cmd)?),
         (_, "profile") => match cmd.member("who").or(cmd.context.member.as_ref()) {
             Some(member) => Response::reply(profile(member)?),
@@ -102,6 +107,15 @@ fn hello(cmd: &Command) -> Response {
         Some("loud") => format!("{}!!", line.to_uppercase()),
         Some("pirate") => format!("Ahoy! {line} ☠️"),
         _ => line,
+    })
+}
+
+/// `/hello-world`: the smallest end-to-end check that a plugin loaded and can answer.
+fn hello_world(cmd: &Command) -> Response {
+    Response::reply(if cmd.is_portuguese() {
+        format!("Olá, mundo! Prazer, <@{}>.", cmd.user_id)
+    } else {
+        format!("Hello, world! Nice to meet you, <@{}>.", cmd.user_id)
     })
 }
 
