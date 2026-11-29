@@ -125,13 +125,12 @@ pnpm plugin run plugin.wasm ban who=123 --perms SendMessages   # as a member wit
 
 The CLI uses a fake member and server (`100000000000000001`) and grants every permission the plugin asks for. By default the caller has every Discord permission; `--perms` narrows it. Discord actions (posting, roles, moderation) need a live bot, and answer `no_server` in the CLI.
 
-**Install it.** The bot loads the plugins listed in `plugins/registry.json`. In releases that list holds the repository's own `hello` plugin, so its commands are real; anything else you want means adding an entry. Each entry is `{ "id", "wasm", "permissions" }`, using the permissions `pnpm plugin check` printed. Restart the bot, then run `pnpm deploy-commands`.
+**Install it.** The bot loads the plugins listed in `plugins/registry.json`. In releases that list holds the repository's own `hello` plugin, installed with its permissions; whether it runs is the panel's call. Each entry is `{ "id", "wasm", "permissions" }`, using the permissions `pnpm plugin check` printed. Turn it on in the panel's Plugins tab, which also publishes its commands. `pnpm deploy-commands` is not a substitute: it loads plugins through the same on/off check, so a plugin nobody enabled is left out of that publish.
 
-The panel's Plugins tab does the same from a browser: it takes a `.wasm` or a zip carrying one, reads it in memory and writes only `plugins/dist/<id>.wasm` — other files in the zip, including paths, are never touched. Re-sending an id ships a new version and keeps the permissions already granted; if the WASM cannot be parsed or its commands collide with another plugin, the previous file and registry come back untouched. Turning a plugin on or off writes `panel/plugins.json`, not the registry: `registry.json` is a file
-in the image, and a deploy replaced it along with any decision written into it. A plugin that arrives
-with a deploy arrives stopped, and turning it on publishes it.
+The panel's Plugins tab does the same from a browser: it takes a `.wasm` or a zip carrying one, reads it in memory and writes only `plugins/dist/<id>.wasm` — other files in the zip, including paths, are never touched. Re-sending an id ships a new version and keeps the permissions already granted; if the WASM cannot be parsed or its commands collide with another plugin, the previous file and registry come back untouched. Turning a plugin on or off writes `panel/plugins.json`, not the registry, and publishes in both
+directions. A plugin that arrives with a deploy arrives stopped.
 
-**Try the examples** in a test server: set `PLUGIN_REGISTRY=plugins/registry.example.json` in `.env`, then run `pnpm plugins:build`, restart the bot and run `pnpm deploy-commands`. Removing the variable and deploying again takes their commands away. The production image does build plugins, from the source under `plugins/` (see [production](../operations/production.md)).
+**Try the examples** in a test server: set `PLUGIN_REGISTRY=plugins/registry.example.json` in `.env`, run `pnpm plugins:build`, restart the bot and enable the plugin in the panel — enabling publishes its commands. Removing the variable and deploying again takes their commands away. The production image does build plugins, from the source under `plugins/` (see [production](../operations/production.md)).
 
 ## How it works
 

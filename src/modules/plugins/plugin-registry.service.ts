@@ -25,10 +25,8 @@ export interface PluginMenuEntry {
 const menuKey = (type: 'user' | 'message', name: string) => `${type}:${name}`;
 
 /**
- * What is installed, and with which permissions. Whether it *runs* is not here: `registry.json` is
- * a file in the image, so a deploy replaced it along with any decision written into it. That is
- * `PluginStateService`, on the volume, and a plugin the operator never touched is off — an install
- * that arrives with a deploy does not start running without someone saying so.
+ * What is installed, and with which permissions. Whether it *runs* is `PluginStateService`: this
+ * file is in the image, so a decision written into it would not survive a deploy.
  */
 const registrySchema = z.object({
   plugins: z.array(

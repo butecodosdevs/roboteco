@@ -116,7 +116,9 @@ Garage data (uploaded files) lives in the `garage-data` volume. Back that up wit
 ### Plugins
 
 `plugins/registry.json` ships with the repository's own `hello` plugin, and the
-Dockerfile's `plugins` stage builds its `.wasm` into the image — so `/hello`,
-`/hello-world` and the rest of that plugin are live after a deploy. Adding another
-plugin means an entry in `registry.json` plus its source under `plugins/` (see
+Dockerfile's `plugins` stage builds its `.wasm` into the image. Installed is not the
+same as running: a plugin is off until someone enables it in the panel, and enabling
+it is what publishes its commands. So after a deploy, or after adding an entry, the
+plugin's commands are not in Discord yet. Adding another plugin means an entry in
+`registry.json` plus its source under `plugins/` (see
 [plugins](../concepts/plugins.md)).

@@ -164,18 +164,7 @@ export class PluginPanelService {
   /**
    * Enabling or disabling the plugin as a whole. Permission and host changes are refused here on
    * purpose: they live in the reviewed registry, and the panel has no route that writes them.
-   *
-   * Turning a plugin on publishes it, because a plugin that is loaded but never deployed is a
-   * command nobody can see — and the operator's mental model is "enable it and it is live".
-   * Turning it off only stops loading it: the next publish drops the commands.
-   */
-  /**
-   * Enabling or disabling the plugin as a whole. Permission and host changes are refused here on
-   * purpose: they live in the reviewed registry, and the panel has no route that writes them.
-   *
-   * Both directions publish. A plugin that is loaded but never deployed is a command nobody can
-   * see, and one that is unloaded but still deployed is a command Discord keeps offering — so the
-   * deploy is what makes "activated" mean something, in either direction.
+   * Both directions publish, so "activated" and "in Discord" cannot drift apart.
    */
   async update(id: string, changes: { enabled?: boolean }): Promise<PluginDeploy> {
     const definitions = await this.registry.definitions();
@@ -184,6 +173,12 @@ export class PluginPanelService {
     const enabled = changes.enabled ?? current.enabled;
     this.state.set(id, enabled);
     await this.registry.reload();
+    if (enabled && !this.registry.get(id)) {
+      // It did not load: a missing `.wasm`, a command name clash, a permission not granted. Leaving
+      // the flag set would make the card say "enabled" forever while nothing runs.
+      this.state.set(id, false);
+      throw new Error(`not_loaded: ${id}`);
+    }
     // `id` only means something for a loaded plugin; turning one off deploys the whole set.
     return this.deploy(enabled ? id : undefined);
   }

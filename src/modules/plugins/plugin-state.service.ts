@@ -5,10 +5,8 @@ import { Injectable } from '@/core';
 /**
  * Which plugins the operator turned on or off.
  *
- * `plugins/registry.json` comes from the image: it says what is *installed* and which permissions
- * it gets, and a deploy replaces it. The decision to run a plugin is not a file the image ships —
- * it is the operator's, so it lives in `panel/` on the volume. Without that split, activating a
- * plugin lasted until the next deploy, and a plugin arriving with a deploy arrived running.
+ * `plugins/registry.json` is in the image, so a deploy replaces it: what is installed and what a
+ * plugin may do lives there, and the decision to run it lives here, on the volume.
  */
 @Injectable()
 export class PluginStateService {
@@ -17,7 +15,7 @@ export class PluginStateService {
   // Overridable so tests write to a throwaway file instead of the real decision log.
   private readonly path = process.env.ROBOTECO_PLUGIN_STATE_PATH ?? 'panel/plugins.json';
 
-  /** Undefined when the panel never touched this plugin, so the registry's default applies. */
+  /** Undefined when the panel never touched this plugin, which counts as off. */
   enabled(id: string): boolean | undefined {
     return this.load().get(id);
   }
