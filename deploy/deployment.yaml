@@ -92,7 +92,7 @@ spec:
         runAsNonRoot: true
       initContainers:
         - name: migrate
-          image: registry.giomartins.dev:5000/roboteco@sha256:275f4b58caa5f71f5246964cb68addcff797a7752354f71b32b4a4acbe234220
+          image: registry.giomartins.dev:5000/roboteco@sha256:5b39b3ba964b7264501db45d4ebeb74387fa87711bd5413b5995d6078e49a911
           imagePullPolicy: IfNotPresent
           command: ["node", "--enable-source-maps", "dist/db/migrate.js"]
           envFrom:
@@ -120,7 +120,7 @@ spec:
           # Placeholder de 64 zeros, não `:latest`: `bump-digest.sh` reconhece a
           # linha por `@sha256:` e troca pelo digest do primeiro build do CI. Até
           # lá o pod fica em `ImagePullBackOff` e se resolve no primeiro sync.
-          image: registry.giomartins.dev:5000/roboteco@sha256:275f4b58caa5f71f5246964cb68addcff797a7752354f71b32b4a4acbe234220
+          image: registry.giomartins.dev:5000/roboteco@sha256:5b39b3ba964b7264501db45d4ebeb74387fa87711bd5413b5995d6078e49a911
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
