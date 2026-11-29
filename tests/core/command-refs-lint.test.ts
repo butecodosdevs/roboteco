@@ -91,6 +91,7 @@ test('escapes, regexes after keywords and nested templates do not hide a typed n
     "const a = 'Line one.\\n/tag add';",
     "function f(s) { return /'/.test(s); }",
     "const b = 'Use /tag add';",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text handed to the scanner
     'const c = `outer ${`inner ${1}`} /tag add`;',
     "const d = 'after the nesting, /tag add';",
   ].join('\n');
