@@ -170,6 +170,18 @@ spec:
             # back. There is no docker to talk to, but the effect is the same.
             - name: ROBOTECO_RESTART
               value: docker
+            # `/compasso-politico` talks to the Python service over HTTP. No
+            # `/political` suffix: `CompassService` appends it, and it also appends
+            # `/political/api` for the routes. `_URL` unset is not a crash — the
+            # command answers "not configured" — but a HALF-set trio is: the invite
+            # is signed with `COMPASS_INVITE_SECRET` and verified by the service, so
+            # both processes must hold the same value or every invite fails.
+            - name: COMPASS_URL
+              value: http://political-compass:8000
+            # What the member opens. Public host, so a share link pasted anywhere
+            # works; the Ingress routes `/political` to the service.
+            - name: COMPASS_PUBLIC_URL
+              value: https://roboteco.giomartins.dev/political
           ports:
             - name: http
               containerPort: 3000

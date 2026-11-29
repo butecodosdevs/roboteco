@@ -18,6 +18,7 @@ A separate runtime with a separate release. The bot deploys when `src/` changes,
 | `COMPASS_INVITE_SECRET` | `Secret roboteco` | Signs the invite, and signs `/erase` |
 | `BOT_WEBHOOK_SECRET` | `Secret roboteco` | Signs `SharingEnabled` / `SharingDisabled` |
 | `COMPASS_PUBLIC_URL` | the manifest | `https://roboteco.giomartins.dev/political` — what the bot puts in front of `/?t=` |
+| `COMPASS_URL` | the manifest | `http://political-compass:8000`, on the bot's Deployment — no `/political` suffix, `CompassService` appends it |
 | `BOT_WEBHOOK_URL` | the manifest | `http://roboteco:3000/api/compass/webhook` |
 | `COMPASS_WEB_DIR` | the manifest | `/app/web`, where the ConfigMap is mounted |
 | `LOG_FORMAT` | the manifest | `json` in the cluster |
