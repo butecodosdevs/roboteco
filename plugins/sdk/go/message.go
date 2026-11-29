@@ -138,17 +138,19 @@ type Row []MessageComponent
 // MessageComponent is a Button or a Select.
 type MessageComponent interface{ isComponent() }
 
-// Embed is a rich card in a message. Color is 0xRRGGBB (0 leaves it unset).
+// Embed is a rich card in a message.
 type Embed struct {
-	Title       string       `json:"title,omitempty"`
-	Description string       `json:"description,omitempty"`
-	URL         string       `json:"url,omitempty"`
-	Color       int          `json:"color,omitempty"`
-	Fields      []EmbedField `json:"fields,omitempty"`
-	Author      *EmbedAuthor `json:"author,omitempty"`
-	Footer      *EmbedFooter `json:"footer,omitempty"`
-	Image       string       `json:"image,omitempty"`
-	Thumbnail   string       `json:"thumbnail,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	URL         string `json:"url,omitempty"`
+	// Deprecated: the host ignores Color. roboteco's embeds are ghost-themed,
+	// with no color, so every plugin looks like the rest of the bot.
+	Color     int          `json:"color,omitempty"`
+	Fields    []EmbedField `json:"fields,omitempty"`
+	Author    *EmbedAuthor `json:"author,omitempty"`
+	Footer    *EmbedFooter `json:"footer,omitempty"`
+	Image     string       `json:"image,omitempty"`
+	Thumbnail string       `json:"thumbnail,omitempty"`
 	// Timestamp is an ISO 8601 time shown at the bottom; set it with WithTimestamp.
 	Timestamp string `json:"timestamp,omitempty"`
 }

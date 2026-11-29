@@ -56,6 +56,10 @@ They are caught before review, by people and AI agents alike.
 - Every service is injected somewhere.
 - A module with commands has an `i18n/` file for every language, each registered in `src/i18n/locales/`.
 
+**Style**
+
+- Embeds have no color: `.setColor(...)`, and a `color` key written into `new EmbedBuilder({ ... })` or `EmbedBuilder.from({ ... })`, are errors ([embeds](commands.md#embeds)).
+
 The cross-file checker reads imports and decorator lists from the text, so keep files formatted with `pnpm format`.
 
 ## Example: fixing a failing lint

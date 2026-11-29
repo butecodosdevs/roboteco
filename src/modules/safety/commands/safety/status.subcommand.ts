@@ -45,26 +45,23 @@ export class StatusSubcommand {
       settings?.moderationLogChannelId ? null : tr('safety.replies.noLogChannel'),
     ].filter((line) => line !== null);
 
-    const embed = new EmbedBuilder()
-      .setColor(0x5865f2)
-      .setTitle(tr('safety.replies.statusTitle'))
-      .addFields(
-        {
-          name: tr('safety.replies.statusState'),
-          value: settings?.safetyEnabled
-            ? tr('safety.replies.statusOn')
-            : tr('safety.replies.statusOff'),
-          inline: true,
-        },
-        {
-          name: tr('safety.replies.statusTimeout'),
-          value: settings?.safetyTimeoutMinutes
-            ? tr('safety.replies.statusTimeoutMinutes', { minutes: settings.safetyTimeoutMinutes })
-            : tr('safety.replies.statusTimeoutOff'),
-          inline: true,
-        },
-        { name: tr('safety.replies.statusSources'), value: sources.join('\n') },
-      );
+    const embed = new EmbedBuilder().setTitle(tr('safety.replies.statusTitle')).addFields(
+      {
+        name: tr('safety.replies.statusState'),
+        value: settings?.safetyEnabled
+          ? tr('safety.replies.statusOn')
+          : tr('safety.replies.statusOff'),
+        inline: true,
+      },
+      {
+        name: tr('safety.replies.statusTimeout'),
+        value: settings?.safetyTimeoutMinutes
+          ? tr('safety.replies.statusTimeoutMinutes', { minutes: settings.safetyTimeoutMinutes })
+          : tr('safety.replies.statusTimeoutOff'),
+        inline: true,
+      },
+      { name: tr('safety.replies.statusSources'), value: sources.join('\n') },
+    );
     if (warnings.length > 0) {
       embed.addFields({ name: tr('safety.replies.statusWarnings'), value: warnings.join('\n') });
     }

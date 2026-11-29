@@ -50,7 +50,6 @@ export class PluginRenderService {
         if (e.title) embed.setTitle(e.title);
         if (e.description) embed.setDescription(e.description);
         if (e.url) embed.setURL(e.url);
-        if (e.color !== undefined) embed.setColor(e.color);
         if (e.fields) embed.addFields(e.fields);
         if (e.author) embed.setAuthor({ name: e.author.name, iconURL: e.author.iconUrl });
         if (e.footer) embed.setFooter({ text: e.footer.text, iconURL: e.footer.iconUrl });

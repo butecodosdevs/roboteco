@@ -10,7 +10,7 @@ export class StatusSubcommand {
     const tr = translator(interaction.locale);
     const settings = await getGuildSettings(interaction.guildId);
 
-    const embed = new EmbedBuilder().setColor(0x5865f2).setTitle(tr('embeds.replies.statusTitle'));
+    const embed = new EmbedBuilder().setTitle(tr('embeds.replies.statusTitle'));
     embed.addFields({
       name: tr('embeds.replies.statusState'),
       value: settings?.embedsEnabled

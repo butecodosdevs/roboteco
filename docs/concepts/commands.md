@@ -39,6 +39,22 @@ A failed publish is not recorded, so the next boot tries again.
 
 The hash only knows what this code published. If the list in Discord was changed some other way (rolling back to a release older than this feature, deleting commands in the Developer Portal), run `pnpm deploy-commands` once: it always publishes, and records the hash.
 
+## Embeds
+
+Every embed the bot sends is ghost-themed: no `setColor`, so Discord draws no colored strip and the embed blends into the channel. The bot looks the same from one feature to the next.
+
+When an embed has states (a case type, a suggestion's status, a giveaway that ended), say the state in the text: a word, with an emoji next to it if it helps people scan. Never rely on the color alone.
+
+```ts
+const embed = new EmbedBuilder()
+  .setAuthor({ name: author.tag, iconURL: author.displayAvatarURL() })
+  .setDescription(suggestion.content)
+  // "Suggestion #3 · ✅ Approved"
+  .setFooter({ text: tr('suggestions.embed.footer', { id, status: `✅ ${tr('suggestions.status.approved')}` }) });
+```
+
+`pnpm lint` rejects `.setColor(...)`, and a `color` key (`color: x`, `{ color }`, `'color': x`) written into `new EmbedBuilder({ ... })` or `EmbedBuilder.from({ ... })` (the rule is in `biome-plugins/structure.grit`). It reads the code as written, so data built elsewhere and passed in as a variable is not checked. A `setColor` that is not on an embed (a role's, say) needs a `biome-ignore` with the reason.
+
 ## Cooldowns
 
 `cooldown: seconds` on `@Command` (or the second argument of `@Subcommand` and of the context menu decorators) limits each member to one use per period. Further uses get a translated "you can use this again in …" reply instead of running `execute`. Use it on anything that posts publicly or writes data:

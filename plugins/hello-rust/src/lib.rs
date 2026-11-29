@@ -6,7 +6,6 @@ const STYLES: [(&str, &str, &str); 3] =
     [("friendly", "friendly", "amigável"), ("loud", "loud", "alto"), ("pirate", "pirate", "pirata")];
 const FLAVORS: [(&str, &str, &str); 3] =
     [("vanilla", "Vanilla", "Baunilha"), ("chocolate", "Chocolate", "Chocolate"), ("mint", "Mint", "Menta")];
-const BLURPLE: u32 = 0x5865F2;
 
 #[plugin_fn]
 pub fn manifest() -> FnResult<Json<Manifest>> {
@@ -151,7 +150,6 @@ fn profile(cmd: &Command, member: &Member) -> Result<Embed, Error> {
     let rank = level.rank.map_or(tr(cmd, "unranked", "sem posição").to_string(), |r| format!("#{r}"));
     Ok(Embed::new()
         .author_with_icon(&member.display_name, &member.avatar_url)
-        .color(BLURPLE)
         .inline_field(tr(cmd, "Level", "Nível"), level.level.to_string())
         .inline_field("XP", level.xp.to_string())
         .inline_field(tr(cmd, "Rank", "Posição"), rank)
@@ -162,7 +160,7 @@ fn quote(cmd: &Command) -> Response {
     let Some(message) = cmd.target_message().filter(|m| !m.content.is_empty()) else {
         return Response::private(tr(cmd, "That message has no text to quote.", "Essa mensagem não tem texto para citar."));
     };
-    Response::reply(Embed::new().description(format!("> {}\n\n<@{}>", message.content.replace('\n', "\n> "), message.author_id)).color(BLURPLE))
+    Response::reply(Embed::new().description(format!("> {}\n\n<@{}>", message.content.replace('\n', "\n> "), message.author_id)))
 }
 
 fn tr<'a>(cmd: &Command, en: &'a str, pt: &'a str) -> &'a str {
