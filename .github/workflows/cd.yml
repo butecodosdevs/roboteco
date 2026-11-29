@@ -15,37 +15,43 @@ name: cd
 # no public DNS and no open port. Only from inside the cluster can an image be
 # pushed to it — a GitHub-hosted runner cannot, credentials or not.
 #
-# ## The three entry points
+# ## The two entry points
 #
 # - `workflow_run` of `ci`, on `main`, `conclusion == 'success'`: build, push,
-#   and record the digest in this repository. This is the only path that deploys.
-#   `needs` cannot give this guarantee: it only links jobs inside ONE workflow.
-# - `pull_request`: build only, no push and no deploy. This is the path that
-#   answers "does this PR still compile?" before it merges — the plugin stage
-#   in the Dockerfile needs a Rust toolchain, and that is worth failing on a PR
-#   rather than on `main`.
-#
-#   Every deploy step is gated on `github.event_name != 'pull_request'`, so a PR
-#   never pushes, never commits a digest and never calls ArgoCD. That is why this
-#   workflow is named `cd` and not `image`: on the two paths that run on `main` it
-#   does the whole delivery, and the PR path is a compile check that happens to
-#   share the file.
+#   and record the digest in this repository. This is the only automatic path
+#   that deploys. `needs` cannot give this guarantee: it only links jobs inside
+#   ONE workflow.
 # - `workflow_dispatch`: republish without a new commit. No tests on this path;
 #   that is a deliberate act by whoever runs it, not a hole.
 #
-# ## Fork PRs never reach the cluster runner
+# ## Why there is NO `pull_request` trigger
 #
-# The `pull_request` path runs on `vps-arm64`, which is a pod inside the cluster.
-# Running a stranger's `Dockerfile` there is the same hazard as running their
-# tests there, so the job is gated on the PR head living in this repository.
-# A fork PR gets no build; a maintainer can still build it locally.
+# There was one, and it built the image without pushing. It was removed because
+# `ci.yml` already proves the code compiles: it runs `pnpm build` and, in the
+# Tests step, `pnpm plugins:build` — the same Rust toolchain the Dockerfile's
+# plugin stage needs. What the extra PR build caught that `ci` does not is a
+# Dockerfile mistake (a wrong COPY, a missing stage), and that failure is
+# harmless where it lands: a red `cd` on `main` publishes nothing, commits no
+# digest and leaves production on the previous image.
+#
+# The price of keeping it was worse: every PR touched the cluster runner — the
+# pod that has the registry credential mounted — and got a second check that
+# the ruleset does not require, so a red one blocked nothing. A check that
+# cannot block is signal nobody reads.
+#
+# ## Nobody's code runs on the cluster runner without being merged
+#
+# This workflow runs on `vps-arm64`, a pod inside the cluster. Only commits
+# already on `main` reach it: `workflow_run` fires on `ci`'s success for `main`,
+# and `workflow_dispatch` is a maintainer's deliberate act. A fork PR, or any PR,
+# gets no build here — the fork guard that used to gate the `pull_request` path
+# is gone with the path itself.
 
 on:
   workflow_run:
     workflows: [ci]
     types: [completed]
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -57,7 +63,7 @@ permissions:
 concurrency:
   # One build at a time: the runner is a pod with a single daemon and 20Gi of
   # disk, and two pushes must not compete for it.
-  group: cd-${{ github.event.pull_request.number || github.ref }}
+  group: cd-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -65,9 +71,8 @@ env:
   REGISTRY: registry.support.svc.cluster.local:5000
   # The sha the CI approved. In `workflow_run`, `github.sha` is not the commit
   # that fired the event; in `workflow_dispatch` it is the HEAD of the chosen
-  # branch; in `pull_request` it is the merge commit, which is what a build of
-  # the PR should test. One variable, used for the tag, the push and the commit
-  # message, so all three name the same commit.
+  # branch. One variable, used for the tag, the push and the commit message, so
+  # all three name the same commit.
   SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
@@ -75,13 +80,9 @@ jobs:
     # `workflow_run` fires on success AND failure; this `if` is what turns it
     # into "only after the tests passed". `workflow_dispatch` has no
     # `conclusion`, so both cases are tested here.
-    #
-    # The second half is the fork guard: on `pull_request` the runner is inside
-    # the cluster, so the head branch must be this repository's own.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     # arm64 NATIVE: the node is Oracle ARM and the runner is a pod on it. No QEMU.
     runs-on: vps-arm64
     timeout-minutes: 40
@@ -97,11 +98,7 @@ jobs:
       # public name). The push uses the Service name, which is another host for
       # Docker, so the entry is duplicated into a writable directory — the
       # original is read-only and BuildKit needs to write next to it.
-      #
-      # A PR build does not push, so this step is skipped there: it needs a
-      # credential that a PR has no reason to see.
       - name: Make the registry credential usable from the cluster name
-        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           src="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
@@ -129,14 +126,8 @@ jobs:
             --tag "$REGISTRY/$APP:latest" \
             --tag "$REGISTRY/$APP:$SHA" \
             --file Dockerfile .
-          # On a PR the tags are local only; nothing is pushed. Say so, because
-          # otherwise a green PR build looks like it published something.
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "PR build: image built locally, not pushed, not deployed"
-          fi
 
       - name: Push and read the digest
-        if: github.event_name != 'pull_request'
         id: push
         run: |
           set -euo pipefail
@@ -177,7 +168,6 @@ jobs:
       # starts.
       - name: Record the digest in the manifest
         id: record
-        if: github.event_name != 'pull_request'
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
@@ -234,7 +224,7 @@ jobs:
       # value as `webhook.github.secret` in `argocd-secret`. A wrong secret is
       # a `400`, not a silent no-op, so a stale value fails the run.
       - name: Tell ArgoCD to re-read the manifest
-        if: github.event_name != 'pull_request' && steps.record.outputs.pushed == 'true'
+        if: steps.record.outputs.pushed == 'true'
         env:
           WEBHOOK_SECRET: ${{ secrets.ARGOCD_WEBHOOK_SECRET }}
           ARGOCD_URL: ${{ vars.ARGOCD_URL || 'https://argo.giomartins.dev' }}

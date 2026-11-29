@@ -2,6 +2,11 @@ name: ci
 
 # GitHub-hosted runners only: the repository is public, so a fork PR runs a
 # stranger's code, and a hosted runner holds no credentials.
+#
+# This is the ONLY workflow a PR triggers. `cd.yml` used to also build the image
+# on a PR; it no longer does, so a PR gets exactly one check — `test`, the one the
+# ruleset requires. The Dockerfile's own mistakes surface on `main`, where a red
+# `cd` publishes nothing and production stays on the previous image.
 
 on:
   # No `paths-ignore` here: `test` is a required status check, so a PR that
