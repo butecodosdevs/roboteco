@@ -17,7 +17,7 @@ export const feedsPtBR: Messages['feeds'] = {
     tooMany: 'Um servidor pode seguir no máximo {max} feeds.',
     removed: 'Feed #{id} removido.',
     notFound: 'O feed #{id} não existe.',
-    none: 'Nenhum feed ainda. Adicione um com /feeds adicionar.',
+    none: 'Nenhum feed ainda. Adicione um com {/feeds add}.',
     listTitle: 'Feeds seguidos',
     line: '**#{id}** · {title} · {channel}',
   },

@@ -7,6 +7,7 @@ export {
   Subcommand,
   SubcommandGroup,
 } from './command';
+export { commandMention, commandText } from './command-mention';
 export {
   commandSet,
   hashCommands,

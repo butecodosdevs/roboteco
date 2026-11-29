@@ -1,6 +1,11 @@
 import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
-import { type GuildAutocompleteInteraction, type GuildInteraction, Subcommand } from '@/core';
-import { localize, translator } from '@/i18n';
+import {
+  commandText,
+  type GuildAutocompleteInteraction,
+  type GuildInteraction,
+  Subcommand,
+} from '@/core';
+import { localize, t, translator } from '@/i18n';
 
 @Subcommand(
   localize(new SlashCommandSubcommandBuilder(), 'automod.remove').addStringOption((opt) =>
@@ -17,7 +22,10 @@ export class RemoveSubcommand {
         content: tr('automod.replies.notFound'),
         flags: MessageFlags.Ephemeral,
       });
-    await rule.delete('Removed with /automod');
+    const locale = interaction.guild.preferredLocale;
+    await rule.delete(
+      t(locale, 'automod.audit.removed', { command: commandText('automod', locale) }),
+    );
     return interaction.reply({
       content: tr('automod.replies.removed', { name: rule.name }),
       flags: MessageFlags.Ephemeral,

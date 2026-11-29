@@ -13,6 +13,7 @@ Read [docs/README.md](docs/README.md) first. Each concept doc explains what the 
 ## Rules
 
 - All user-facing text goes through i18n, with entries in **every** locale (`en-US` and `pt-BR`). See [i18n](docs/concepts/i18n.md).
+- Never type a command name into a message. Write `{/command subcommand}` (the en-US path), which renders as a mention each reader sees in their own language ([commands in messages](docs/concepts/i18n.md#commands-in-messages)). `pnpm lint` enforces it.
 - `name` keys in `en-US` are the command and option identifiers that handlers match on. Changing one is a breaking change.
 - Change the database only through `src/db/schema.ts` + `pnpm db:generate`. Commit the generated migration and never edit one that is already committed. See [database](docs/concepts/database.md).
 - Use `inject(Service)` for shared state. Never use module-level mutable state.

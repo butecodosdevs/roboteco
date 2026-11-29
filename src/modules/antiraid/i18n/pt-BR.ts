@@ -21,7 +21,7 @@ export const antiraidPtBR: Messages['antiraid'] = {
   replies: {
     configured: 'O bloqueio dispara com {joins} entradas em {seconds}s.',
     disabled: 'Bloqueio automático desativado.',
-    locked: 'Servidor bloqueado. Use /antiraid desbloquear quando acabar.',
+    locked: 'Servidor bloqueado. Use {/antiraid unlock} quando acabar.',
     alreadyLocked: 'O servidor já está bloqueado.',
     unlocked: 'Bloqueio encerrado.',
     notLocked: 'O servidor não está bloqueado.',

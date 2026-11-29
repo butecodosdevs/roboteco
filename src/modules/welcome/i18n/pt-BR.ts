@@ -27,7 +27,7 @@ export const welcomePtBR: Messages['welcome'] = {
     roleCleared: 'Novos membros não vão receber cargo.',
     unassignable:
       'Não posso atribuir {role}: ele é gerenciado por uma integração ou não está abaixo do meu cargo mais alto.',
-    notConfigured: 'Defina um canal de boas-vindas primeiro com /boasvindas canal.',
+    notConfigured: 'Defina um canal de boas-vindas primeiro com {/welcome channel}.',
     testSent: 'Prévia postada em {channel}.',
     intentDisabled:
       'Aviso: o bot está rodando sem a intent Server Members, então não verá novos membros até o dono do bot ativá-la.',

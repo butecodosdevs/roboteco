@@ -16,7 +16,7 @@ export const privacyEnUS = {
     '',
     "Server logs and moderation logs are Discord messages in the server, so the bot can't delete them.",
     "When the bot leaves a server, that server's data is deleted after {days} days.",
-    'Use /privacy delete to delete your data.',
+    'Use {/privacy delete} to delete your data.',
   ].join('\n'),
   confirmSelf:
     'This deletes your levels, tags, suggestions and votes, reminders, tickets and filed reports in **every** server. Moderation cases are kept. Continue?',

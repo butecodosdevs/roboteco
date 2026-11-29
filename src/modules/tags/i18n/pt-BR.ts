@@ -16,7 +16,7 @@ export const tagsPtBR: Messages['tags'] = {
     notFound: 'Nenhuma tag chamada **{name}**.',
     deleted: 'Tag **{name}** apagada.',
     notAllowed: 'Só o autor ou quem tem Gerenciar mensagens pode apagar **{name}**.',
-    empty: 'Nenhuma tag ainda. Crie uma com /tag adicionar.',
+    empty: 'Nenhuma tag ainda. Crie uma com {/tag add}.',
     listTitle: 'Tags ({count})',
   },
 };
