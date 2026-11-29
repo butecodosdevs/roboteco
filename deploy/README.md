@@ -86,18 +86,20 @@ The whole pipeline lives in this repository:
 | `ci.yml` | `ubuntu-latest` | typecheck, lint, migration on a fresh database, `panel:check` |
 | `cd.yml` | `vps-arm64` | arm64 build, push, digest commit in `deploy/`, ArgoCD webhook |
 
-`cd.yml` is named for what it does on `main`. It also triggers on `pull_request`,
-where every deploy step is gated off (`github.event_name != 'pull_request'`): the
-PR path only builds the image locally — a compile check that covers the plugin
-stage's Rust toolchain — and never pushes, never commits a digest and never calls
-ArgoCD. The two paths share one file because they share the build.
+`cd.yml` is named for what it does on `main`. It has no `pull_request` trigger:
+`ci.yml` already proves the code compiles, including the plugin stage's Rust
+toolchain (`pnpm plugins:build` in its Tests step), so a second build on a PR only
+ever caught a Dockerfile mistake — which, on `main`, publishes nothing and leaves
+production on the previous image. Keeping it cost more than it gave: every PR
+touched the cluster runner and collected a check the ruleset does not require, so
+a red one blocked nothing.
 
 The split is not a preference. `ci.yml` runs on a GitHub runner because this repo
 is public and takes fork PRs: a stranger's code must never run in a pod that has
 the registry credential mounted. `cd.yml` runs on `vps-arm64` because the
 registry is `registry.support.svc.cluster.local:5000` — plain HTTP, no public DNS,
 reachable only from inside the cluster. No GitHub runner would push an image
-there.
+there. Only commits already on `main` reach that pod.
 
 The deploy is a commit: `cd.yml` runs `scripts/bump-digest.sh`, commits the
 digest into `deploy/deployment.yaml` and pushes it with the `DEPLOY_KEY` deploy key
