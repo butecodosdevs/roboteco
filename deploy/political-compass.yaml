@@ -89,7 +89,8 @@ spec:
           env:
             - name: LOG_FORMAT
               value: json
-            # The pages are a ConfigMap, not the image: an edit to `web/political/`
+            # The pages are a ConfigMap, not the image: an edit to
+            # `services/political-compass/web/`
             # is an ArgoCD sync, and the kubelet swaps the file in ~60s.
             - name: COMPASS_WEB_DIR
               value: /app/web

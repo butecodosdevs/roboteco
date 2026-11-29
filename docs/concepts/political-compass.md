@@ -83,5 +83,5 @@ Polling and not SSE: the page has to survive a closed laptop lid and a phone tha
 | `src/modules/compass/` | the command, the invite mirror, the webhook route |
 | `services/political-compass/src/political_compass/` | the service, layer by layer |
 | `services/political-compass/tests/` | unit, integration against Postgres, e2e over the ASGI app |
-| `web/political/` | the pages: `index.html` for the test, `watch.html` for the spectator |
+| `services/political-compass/web/` | the pages: `index.html` for the test, `watch.html` for the spectator |
 | `deploy/political-compass.yaml` | Service and Deployment |

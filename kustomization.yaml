@@ -74,20 +74,35 @@ configMapGenerator:
       - web/app.css
     options:
       disableNameSuffixHash: true
-  # The political compass pages: `web/political/` mounted at `/app/web` in that
-  # Deployment. A second generator and not a key in the one above, because both
-  # directories contain `index.html` and a ConfigMap cannot hold two files with the
-  # same key.
+  # The political compass pages, mounted at `/app/web` in that Deployment. A
+  # second generator and not a key in the one above, because both directories
+  # contain an `index.html` and a ConfigMap cannot hold two files with the same
+  # key.
   #
-  # Same reasoning as the panel's: fixed names, no hash, so editing the CSS is a
-  # ConfigMap swap and not a rollout of the Python service.
+  # ## Why these files are NOT under `web/`
+  #
+  # `web/` belongs to the panel's build: `front/vite.config.ts` writes there with
+  # `emptyOutDir: true`, so `pnpm --filter front run build` DELETES everything
+  # else in `web/` — measured, not assumed: five `web/political/*` files came back
+  # deleted after a real build. `fe-cd` runs that build on every push that touches
+  # `front/**` and commits the result, which would have committed the deletion,
+  # and `fe-ci`'s "the committed web/ matches a fresh build" check would report a
+  # clean tree at the same time. The pages would vanish from the ConfigMap on the
+  # next ArgoCD sync and `/political` would serve a directory that is not there.
+  #
+  # Keeping them next to the service's own source makes the ownership obvious:
+  # nothing in `front/` can reach them, and `services/**` is already excluded from
+  # the bot's `scope` check.
+  #
+  # Same reasoning as the panel's for the naming: fixed names, no hash, so editing
+  # the CSS is a ConfigMap swap and not a rollout of the Python service.
   - name: political-compass-web
     files:
-      - web/political/index.html
-      - web/political/index.js
-      - web/political/watch.html
-      - web/political/watch.js
-      - web/political/political.css
+      - services/political-compass/web/index.html
+      - services/political-compass/web/index.js
+      - services/political-compass/web/watch.html
+      - services/political-compass/web/watch.js
+      - services/political-compass/web/political.css
     options:
       disableNameSuffixHash: true
 

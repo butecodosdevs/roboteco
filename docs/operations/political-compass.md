@@ -6,7 +6,7 @@ A second Deployment, `political-compass`, in the same `roboteco` namespace, behi
 
 ## What it's for
 
-A separate runtime with a separate release. The bot deploys when `src/` changes, the compass deploys when `services/political-compass/` or `web/political/` changes, and neither can break the other's boot. `cd.yml` builds both images in one matrix run — `fail-fast: false`, because the cluster must not end up with a new bot against an old service.
+A separate runtime with a separate release. The bot deploys when `src/` changes, the compass deploys when `services/political-compass/` changes, and neither can break the other's boot. `cd.yml` builds both images in one matrix run — `fail-fast: false`, because the cluster must not end up with a new bot against an old service.
 
 ## How it works
 
@@ -44,7 +44,7 @@ Liveness must not touch the database: a slow query would restart a process that 
 
 ### The pages
 
-`web/political/` is a `configMapGenerator` named `political-compass-web`, mounted read-only at `/app/web`. It is a second generator, not a key in the panel's, because both directories contain an `index.html` and a ConfigMap cannot hold two files with the same key. Fixed names and no hash, like the panel's: editing the CSS is a ConfigMap swap and a kubelet refresh, not a rebuild of the Python image.
+`services/political-compass/web/` is a `configMapGenerator` named `political-compass-web`, mounted read-only at `/app/web`. It is a second generator, not a key in the panel's, because both directories contain an `index.html` and a ConfigMap cannot hold two files with the same key. Fixed names and no hash, like the panel's: editing the CSS is a ConfigMap swap and a kubelet refresh, not a rebuild of the Python image.
 
 ### Watching it
 
