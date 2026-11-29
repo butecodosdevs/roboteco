@@ -77,23 +77,29 @@ Without the apply the Ingress receives no traffic — the record does not resolv
 The host stays out of Cloudflare Access on purpose: the panel has its own login
 (Discord), and two redirects in a row do not close.
 
-### 4. Image
+### 4. Image and deploy
 
 The whole pipeline lives in this repository:
 
 | Workflow | Where it runs | What it does |
 | --- | --- | --- |
 | `ci.yml` | `ubuntu-latest` | typecheck, lint, migration on a fresh database, `panel:check` |
-| `image.yml` | `vps-arm64` | arm64 build, push, digest commit in `deploy/` |
+| `cd.yml` | `vps-arm64` | arm64 build, push, digest commit in `deploy/`, ArgoCD webhook |
+
+`cd.yml` is named for what it does on `main`. It also triggers on `pull_request`,
+where every deploy step is gated off (`github.event_name != 'pull_request'`): the
+PR path only builds the image locally — a compile check that covers the plugin
+stage's Rust toolchain — and never pushes, never commits a digest and never calls
+ArgoCD. The two paths share one file because they share the build.
 
 The split is not a preference. `ci.yml` runs on a GitHub runner because this repo
 is public and takes fork PRs: a stranger's code must never run in a pod that has
-the registry credential mounted. `image.yml` runs on `vps-arm64` because the
+the registry credential mounted. `cd.yml` runs on `vps-arm64` because the
 registry is `registry.support.svc.cluster.local:5000` — plain HTTP, no public DNS,
 reachable only from inside the cluster. No GitHub runner would push an image
 there.
 
-The deploy is a commit: `image.yml` runs `scripts/bump-digest.sh`, commits the
+The deploy is a commit: `cd.yml` runs `scripts/bump-digest.sh`, commits the
 digest into `deploy/deployment.yaml` and pushes it with the `DEPLOY_KEY` deploy key
 (write on this repository only; no account PAT), then calls the ArgoCD webhook so
 it re-reads git right away. ArgoCD applies.
@@ -107,12 +113,12 @@ tests already approved.
 **The digest commit does not trigger another build.** It lands on `main` with
 `[skip ci]` in the message, and `ci.yml` also ignores `deploy/**` and
 `kustomization.yaml` on the push trigger. Without both, the cycle would be:
-commit → `ci` → `image` → build → new digest → commit.
+commit → `ci` → `cd` → build → new digest → commit.
 
 Trigger it by hand:
 
 ```bash
-gh workflow run image.yml -R butecodosdevs/roboteco
+gh workflow run cd.yml -R butecodosdevs/roboteco
 ```
 
 **A new app's first boot has a race**: the manifest is born with a digest that

@@ -12,7 +12,7 @@ on:
     # `deploy/` holds the manifests and `kustomization.yaml` the front's
     # ConfigMap. A digest bump touches only those, and running the suite again
     # for it would mean: the deploy workflow commits the digest -> this
-    # workflow runs -> `image.yml` fires on its success -> new build -> new
+    # workflow runs -> `cd.yml` fires on its success -> new build -> new
     # digest -> another commit. The loop is only broken by not triggering here.
     paths-ignore:
       - 'deploy/**'

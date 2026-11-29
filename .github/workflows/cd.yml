@@ -1,4 +1,4 @@
-name: image
+name: cd
 
 # Build arm64 + deploy. The whole pipeline lives here, in the bot repo.
 #
@@ -24,6 +24,12 @@ name: image
 #   answers "does this PR still compile?" before it merges — the plugin stage
 #   in the Dockerfile needs a Rust toolchain, and that is worth failing on a PR
 #   rather than on `main`.
+#
+#   Every deploy step is gated on `github.event_name != 'pull_request'`, so a PR
+#   never pushes, never commits a digest and never calls ArgoCD. That is why this
+#   workflow is named `cd` and not `image`: on the two paths that run on `main` it
+#   does the whole delivery, and the PR path is a compile check that happens to
+#   share the file.
 # - `workflow_dispatch`: republish without a new commit. No tests on this path;
 #   that is a deliberate act by whoever runs it, not a hole.
 #
@@ -51,7 +57,7 @@ permissions:
 concurrency:
   # One build at a time: the runner is a pod with a single daemon and 20Gi of
   # disk, and two pushes must not compete for it.
-  group: image-${{ github.event.pull_request.number || github.ref }}
+  group: cd-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 env:
@@ -165,7 +171,7 @@ jobs:
       # ## Why `[skip ci]`
       #
       # This commit lands on `main`, so without the marker it would trigger
-      # `ci.yml` -> `image.yml` -> a new build with a new digest -> another
+      # `ci.yml` -> `cd.yml` -> a new build with a new digest -> another
       # commit, forever. `ci.yml` also carries `paths-ignore` for `deploy/` as a
       # second line of defence; the marker is what stops the run before it
       # starts.
