@@ -29,6 +29,18 @@ The design file has three pages:
 
 **Writing the front end.** Map each token to a CSS variable (`--bg-base`, `--text-muted`, `--chart-highlight`…) with one block per theme, and each component to its shadcn/ui counterpart. Use the variables, never a raw hex value: a hex value breaks the light theme.
 
+## Continuing the work
+
+1. Open `design/buteco-design-system.fig` in the OpenPencil app.
+2. To work with an AI agent (Claude Code or another MCP client), connect it to the OpenPencil MCP server. With the app open, the agent can read and edit the file.
+3. Save, run the lint above, and open a pull request with the updated `.fig` and new screenshots.
+
+Keep in mind:
+
+- **One person edits the `.fig` at a time.** It is a binary file, so Git can't merge two parallel edits and one of them is lost. Say in the staff channel who is editing it.
+- **The tokens don't sync by themselves.** If you change a color variable in the design file, change the same value in `tokens/gen.py` and run `python3 design/tokens/gen.py`, or the code and the design drift apart.
+- **"App not connected" with OpenPencil open** usually means its connection file was removed. Quit the app completely and open it again.
+
 ## Direction
 
 Neutral zinc greys, as in shadcn/ui, Linear and Vercel. The orange from the logo is a signature, not the main color. Geist for text and Geist Mono only for technical data (channels, IDs, versions). 4 px grid. Both themes are checked against WCAG 2.2 AA.
