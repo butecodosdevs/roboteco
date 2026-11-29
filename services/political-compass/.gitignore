@@ -1,0 +1,10 @@
+# Python build and environment artifacts. Committed by accident, they make every
+# checkout dirty and every diff unreadable; `uv.lock` is the artifact worth keeping.
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/

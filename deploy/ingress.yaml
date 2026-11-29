@@ -28,6 +28,13 @@
 # redirects in a row — the second never closes, as happened with `relay`. The host
 # goes into `excluded_hostnames` (`infra/terraform/variables.tf`), with the reason
 # on the line.
+# ## Why the prefix and not a second host
+#
+# `/political` belongs to the same product as the panel and shares its certificate
+# and DNS record, so it is a second path on the same rule. The order matters: NIC
+# matches the longest prefix, but keeping the specific path first is what the reader
+# expects. `pathType: Prefix` on `/political` does NOT also capture `/politicalfoo`
+# — the NIC compares path segments, not characters.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -40,6 +47,13 @@ spec:
     - host: roboteco.giomartins.dev
       http:
         paths:
+          - path: /political
+            pathType: Prefix
+            backend:
+              service:
+                name: political-compass
+                port:
+                  number: 8000
           - path: /
             pathType: Prefix
             backend:

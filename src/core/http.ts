@@ -8,6 +8,7 @@ import { config } from '@/config';
 import { reportError } from '@/logger';
 import { registry } from './metrics';
 import { panelGateway } from './panel-gateway';
+import { rawRoute } from './raw-route';
 
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -41,6 +42,19 @@ async function readBody(request: IncomingMessage, limit: number): Promise<unknow
   } catch {
     throw new BadBody();
   }
+}
+
+/** The bytes as sent, undecoded. Signature-checked routes use this and only this. */
+async function readRaw(request: IncomingMessage, limit: number): Promise<string> {
+  if (request.method === 'GET' || request.method === 'HEAD') return '';
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for await (const chunk of request) {
+    length += chunk.length;
+    if (length > limit) throw new BodyTooLarge('body too large');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 async function serveStatic(path: string, response: ServerResponse): Promise<boolean> {
@@ -80,6 +94,13 @@ export function startHttpServer(client: Client, port: number): Server {
       if (url.pathname === '/metrics') {
         const body = await registry.metrics();
         response.writeHead(200, { 'content-type': registry.contentType }).end(body);
+        return;
+      }
+      // Signature-checked routes read the bytes, not the parsed JSON: an HMAC over a
+      // re-serialised body never matches, so `readBody` would quietly break them.
+      const raw = rawRoute(request.method ?? 'GET', url.pathname);
+      if (raw) {
+        await raw.handle(client, request, response, await readRaw(request, maxJsonBytes));
         return;
       }
       const panel = panelGateway();

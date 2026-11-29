@@ -43,6 +43,7 @@ resources:
   - deploy/postgres.yaml
   - deploy/garage.yaml
   - deploy/backup.yaml
+  - deploy/political-compass.yaml
 
 # The panel front is generated from here, from the very directory it is written
 # in: `front/` is the source, `pnpm --filter front run build` writes
@@ -71,6 +72,22 @@ configMapGenerator:
       - web/index.html
       - web/app.js
       - web/app.css
+    options:
+      disableNameSuffixHash: true
+  # The political compass pages: `web/political/` mounted at `/app/web` in that
+  # Deployment. A second generator and not a key in the one above, because both
+  # directories contain `index.html` and a ConfigMap cannot hold two files with the
+  # same key.
+  #
+  # Same reasoning as the panel's: fixed names, no hash, so editing the CSS is a
+  # ConfigMap swap and not a rollout of the Python service.
+  - name: political-compass-web
+    files:
+      - web/political/index.html
+      - web/political/index.js
+      - web/political/watch.html
+      - web/political/watch.js
+      - web/political/political.css
     options:
       disableNameSuffixHash: true
 

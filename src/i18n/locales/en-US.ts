@@ -1,6 +1,7 @@
 import { antiraidEnUS } from '@/modules/antiraid/i18n/en-US';
 import { automodEnUS } from '@/modules/automod/i18n/en-US';
 import { birthdaysEnUS } from '@/modules/birthdays/i18n/en-US';
+import { compassEnUS } from '@/modules/compass/i18n/en-US';
 import { countingEnUS } from '@/modules/counting/i18n/en-US';
 import { customCommandsEnUS } from '@/modules/custom-commands/i18n/en-US';
 import { devEnUS } from '@/modules/dev/i18n/en-US';
@@ -39,6 +40,7 @@ export const enUS = {
     componentExpired: 'This control no longer works. Run the command again.',
     commandDisabled: 'This command is turned off.',
   },
+  compass: compassEnUS,
   ping: pingEnUS,
   honeypot: honeypotEnUS,
   moderation: moderationEnUS,

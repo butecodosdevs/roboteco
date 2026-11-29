@@ -3,6 +3,7 @@ import { Module } from '@/core';
 import { AntiraidModule } from '@/modules/antiraid/antiraid.module';
 import { AutomodModule } from '@/modules/automod/automod.module';
 import { BirthdaysModule } from '@/modules/birthdays/birthdays.module';
+import { CompassModule } from '@/modules/compass/compass.module';
 import { CountingModule } from '@/modules/counting/counting.module';
 import { CustomCommandsModule } from '@/modules/custom-commands/custom-commands.module';
 import { DevModule } from '@/modules/dev/dev.module';
@@ -63,6 +64,7 @@ import { WelcomeModule } from '@/modules/welcome/welcome.module';
     FeedsModule,
     CustomCommandsModule,
     CountingModule,
+    CompassModule,
     InvitesModule,
     AutomodModule,
     EmbedsModule,

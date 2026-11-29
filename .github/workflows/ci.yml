@@ -50,10 +50,28 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.check.outputs.run }}
+      compass: ${{ steps.compass.outputs.run }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      # The Python service has its own suite and its own toolchain; it is asked the
+      # same question in the same job, because a second checkout for one `git diff`
+      # is a second download of the repository on every PR.
+      - name: Does this change touch the compass service?
+        id: compass
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
+            -- services/political-compass)
+          [ -n "$changed" ] && echo "run=true" >> "$GITHUB_OUTPUT" \
+            || { echo "run=false" >> "$GITHUB_OUTPUT"; echo "no compass change"; }
 
       - name: Does this change touch anything but the front?
         id: check
@@ -66,16 +84,17 @@ jobs:
             exit 0
           fi
           git fetch --no-tags origin "${{ github.base_ref }}"
-          # Files outside front/ and web/: the bot's own code, its tests, its
-          # manifests. `deploy/` and `kustomization.yaml` still count, because the
-          # suite validates the kustomization.
+          # Files outside front/, web/ and services/: the bot's own code, its
+          # tests, its manifests. `deploy/` and `kustomization.yaml` still count,
+          # because the suite validates the kustomization. `services/` is the Python
+          # service's own suite, checked by the `compass` job below.
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
-            -- . ':(exclude)front/**' ':(exclude)web/**')
+            -- . ':(exclude)front/**' ':(exclude)web/**' ':(exclude)services/**')
           if [ -n "$changed" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "front-only change; the bot suite has nothing to check"
+            echo "front- or service-only change; the bot suite has nothing to check"
           fi
 
   test:
@@ -149,3 +168,40 @@ jobs:
           rustup target add wasm32-unknown-unknown
           pnpm plugins:build
           pnpm test
+
+  # The political compass service: Python 3.14, uv, Alembic, pytest against a real
+  # Postgres in a container (the code uses `JSONB` and `FOR UPDATE SKIP LOCKED`, so
+  # SQLite would pass while production broke). Not in the ruleset's required checks —
+  # `test` and `fe-test` are — but a red run here is visible on the PR, and `cd`
+  # only fires on `ci`'s overall success.
+  compass:
+    needs: scope
+    if: needs.scope.outputs.compass == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/political-compass
+    steps:
+      - uses: actions/checkout@v4
+
+      # `python -m uv` would be the same, but the action pins the version in one
+      # place and puts it on PATH for every step below.
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.9"
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: services/political-compass/uv.lock
+
+      - run: uv sync --frozen
+
+      - name: Lint
+        run: uv run ruff check src tests
+
+      - name: Typecheck
+        run: uv run mypy src
+
+      # testcontainers starts Postgres itself; the runner already has a daemon.
+      - name: Tests
+        run: uv run pytest -o addopts=""

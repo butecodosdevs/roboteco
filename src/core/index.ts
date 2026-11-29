@@ -61,4 +61,5 @@ export {
   refuseDisabled,
   registerPanelGateway,
 } from './panel-gateway';
+export { type RawRoute, rawRoute, registerRawRoute } from './raw-route';
 export type { Type } from './types';

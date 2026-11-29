@@ -1,0 +1,136 @@
+# political-compass — the Python service behind `/compasso-politico`.
+#
+# ## Why a second Deployment and not a container in the bot's pod
+#
+# The bot is Node; this is Python 3.14 with its own dependency tree, its own
+# migrations and its own release cadence. Sharing a pod would mean sharing an image,
+# and an image cannot be two runtimes without becoming a build nobody can reason
+# about. It talks to the bot over HTTP and to Postgres directly.
+#
+# ## Why its tables live in the same database
+#
+# One Postgres, two migration lines: drizzle owns the bot's tables, Alembic owns
+# `compass_tests` and `compass_outbox`, and they never touch each other's history.
+# A second database would be a second backup, a second credential and a second
+# thing to restore in an incident — for two tables.
+#
+# ## Where the shared secrets come from
+#
+# `COMPASS_INVITE_SECRET` and `BOT_WEBHOOK_SECRET` are in the same `Secret roboteco`
+# the bot already reads: the two processes must hold identical values, and two
+# copies of one secret in two places is how they drift. `COMPASS_URL` and
+# `COMPASS_PUBLIC_URL` are literals below, because they are addresses, not secrets.
+apiVersion: v1
+kind: Service
+metadata:
+  name: political-compass
+  labels:
+    app.kubernetes.io/name: political-compass
+spec:
+  selector:
+    app.kubernetes.io/name: political-compass
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: political-compass
+  labels:
+    app.kubernetes.io/name: political-compass
+spec:
+  replicas: 1
+  # The webhook outbox is claimed with `FOR UPDATE SKIP LOCKED`, so two replicas
+  # would be correct — but the pages come from a ConfigMap shared with nothing,
+  # and one replica is what this cluster's single node has room for.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: political-compass
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: political-compass
+    spec:
+      imagePullSecrets:
+        - name: registry-credentials
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+      initContainers:
+        # `alembic upgrade head` on every boot: it is idempotent, and it is the only
+        # way a migration reaches the cluster without a Job that ArgoCD applies once
+        # and never updates.
+        - name: migrate
+          image: registry.giomartins.dev:5000/political-compass:latest
+          imagePullPolicy: IfNotPresent
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - secretRef:
+                name: roboteco
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      containers:
+        - name: political-compass
+          image: registry.giomartins.dev:5000/political-compass:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            # `DATABASE_URL`, `COMPASS_INVITE_SECRET`, `BOT_WEBHOOK_SECRET`.
+            - secretRef:
+                name: roboteco
+          env:
+            - name: LOG_FORMAT
+              value: json
+            # The pages are a ConfigMap, not the image: an edit to `web/political/`
+            # is an ArgoCD sync, and the kubelet swaps the file in ~60s.
+            - name: COMPASS_WEB_DIR
+              value: /app/web
+            - name: COMPASS_PUBLIC_URL
+              value: https://roboteco.giomartins.dev/political
+            # The bot's HTTP server, in this namespace. The webhook is signed, so a
+            # plain-HTTP hop inside the cluster adds no attack surface.
+            - name: BOT_WEBHOOK_URL
+              value: http://roboteco:3000/api/compass/webhook
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            # `/readyz` touches the database; `/healthz` does not. Readiness is the
+            # one that may fail on a slow Postgres.
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            # Liveness must NOT touch the database: a slow query would restart a
+            # process that is working, which is how a hiccup becomes a crash loop.
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 96Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: web
+              mountPath: /app/web
+              readOnly: true
+      volumes:
+        - name: web
+          configMap:
+            name: political-compass-web
