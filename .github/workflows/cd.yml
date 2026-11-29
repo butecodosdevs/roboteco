@@ -90,8 +90,18 @@ jobs:
     # directory and builds Python. A single Dockerfile for both would have to detect
     # which one to build, which is a worse idea than a two-line matrix.
     strategy:
+      # One at a time. The matrix is a convenience, not a second runner: `runs-on:
+      # vps-arm64` is ONE pod with ONE dind and a 20Gi PVC, and the `concurrency`
+      # group above only serializes across runs, never inside one. Without this,
+      # the two matrix legs build in parallel on that single daemon and two pushes
+      # compete for the same disk — the exact situation the `concurrency` comment
+      # says must not happen. They share the BuildKit cache either way; running
+      # them in sequence also means the second build hits a cache the first just
+      # warmed, which parallel legs would not.
+      max-parallel: 1
       # Both images must publish: one failing must not skip the other, or the
-      # cluster would run a new bot against an old service.
+      # cluster would run a new bot against an old service. With `max-parallel: 1`
+      # this is what keeps a red `roboteco` leg from skipping `political-compass`.
       fail-fast: false
       matrix:
         include:
