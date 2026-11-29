@@ -43,10 +43,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  # `write` only because the digest commit lands in this repository. Nothing
-  # else here needs it: the build reads the Dockerfile and pushes to the
-  # registry with the runner's own credential.
-  contents: write
+  # The digest commit is pushed with a deploy key, not this token, so `read` is
+  # all the run needs. Keeping it minimal is the point: the build reads the
+  # Dockerfile and pushes to the registry with the runner's own credential.
+  contents: read
 
 concurrency:
   # One build at a time: the runner is a pod with a single daemon and 20Gi of
@@ -149,16 +149,18 @@ jobs:
           echo "$APP -> $digest"
 
       # Deploy = write the digest into this repository's manifest and commit.
-      # ArgoCD applies it. No deploy key and no PAT: the commit is made with the
-      # run's own `GITHUB_TOKEN`, which has write on this repository only.
+      # ArgoCD applies it. No PAT: the commit is pushed with a deploy key that
+      # has write on this repository only.
       #
-      # ## Why the commit goes to `main` directly
+      # ## Why a deploy key and not `GITHUB_TOKEN`
       #
-      # `main` is protected with "1 approving review", but the branch ruleset
-      # gives `RepositoryRole/admin` a bypass. The bot account behind
-      # `GITHUB_TOKEN` is an admin collaborator, so the push is allowed — and it
-      # must be, because a digest bump has nothing to review: it is a hash of an
-      # image the tests already approved.
+      # `main` is protected with "1 approving review". GitHub refuses to let an
+      # Actions run bypass a ruleset with its own token — `actor_type:
+      # Integration` is rejected with "must be part of the ruleset source or
+      # owner organization". A `DeployKey` is accepted as a bypass actor, so the
+      # push goes through, and the key's write scope is this one repository.
+      # A digest bump has nothing to review: it is a hash of an image the tests
+      # already approved.
       #
       # ## Why `[skip ci]`
       #
@@ -172,9 +174,10 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
         run: |
           set -euo pipefail
+          [ -n "$DEPLOY_KEY" ] || { echo "::error::missing the DEPLOY_KEY secret"; exit 1; }
 
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -187,8 +190,15 @@ jobs:
           fi
           git commit -m "deploy: roboteco arm64 image ($SHA) [skip ci]"
 
-          # `workflow_run` checks out the event's commit, which on `main` may
-          # already be behind another merge. Rebase and retry, same as before.
+          # `IdentitiesOnly` or ssh offers the runner agent's keys first and
+          # GitHub refuses on the wrong one before reaching the right one.
+          keyfile=$(mktemp); chmod 600 "$keyfile"
+          printf '%s\n' "$DEPLOY_KEY" > "$keyfile"
+          export GIT_SSH_COMMAND="ssh -i $keyfile -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git remote set-url origin "git@github.com:$GITHUB_REPOSITORY.git"
+
+          # The checkout is the event's commit, which on `main` may already be
+          # behind another merge. Rebase and retry.
           for i in 1 2 3 4; do
             if git push origin "HEAD:main"; then
               echo "digest published"; echo "pushed=true" >> "$GITHUB_OUTPUT"; exit 0

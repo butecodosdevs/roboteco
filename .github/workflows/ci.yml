@@ -4,6 +4,8 @@ name: ci
 # stranger's code, and a hosted runner holds no credentials.
 
 on:
+  # No `paths-ignore` here: `test` is a required status check, so a PR that
+  # touches only `deploy/` must still run it or the PR can never merge.
   pull_request:
   push:
     branches: [main]
