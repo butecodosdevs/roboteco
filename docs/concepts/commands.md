@@ -27,6 +27,22 @@ Use a command when a member starts an action. Use an [event](events.md) when the
 - **Errors.** Anything thrown is logged, and the user gets a translated "something went wrong" reply.
 - Commands live in `commands/<name>/<name>.command.ts`, are listed in the module's `commands`, and reach Discord only after `pnpm deploy-commands`.
 
+## Embeds
+
+Every embed the bot sends is ghost-themed: no `setColor`, so Discord draws no colored strip and the embed blends into the channel. The bot looks the same from one feature to the next.
+
+When an embed has states (a case type, a suggestion's status, a giveaway that ended), say the state in the text: a word, with an emoji next to it if it helps people scan. Never rely on the color alone.
+
+```ts
+const embed = new EmbedBuilder()
+  .setTitle(tr('suggestions.embed.title'))
+  .setDescription(suggestion.content)
+  // "Suggestion #3 · ✅ Approved"
+  .setFooter({ text: tr('suggestions.embed.footer', { id, status: `✅ ${tr('suggestions.status.approved')}` }) });
+```
+
+`pnpm lint` rejects `.setColor(...)`, and a `color` key passed to `new EmbedBuilder({ ... })` or `EmbedBuilder.from(...)` (the rule is in `biome-plugins/structure.grit`).
+
 ## Cooldowns
 
 `cooldown: seconds` on `@Command` (or the second argument of `@Subcommand` and of the context menu decorators) limits each member to one use per period. Further uses get a translated "you can use this again in …" reply instead of running `execute`. Use it on anything that posts publicly or writes data:

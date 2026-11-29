@@ -28,7 +28,6 @@ const guild = {
   client: { users: { fetch: async () => null } },
 } as any;
 
-/** Everything a reader sees in an embed, as one string. */
 function text(embed: EmbedBuilder | { toJSON(): unknown }): string {
   const data = embed.toJSON() as Record<string, any>;
   return [
