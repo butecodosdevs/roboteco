@@ -1,31 +1,43 @@
 import {
+  ActionRowBuilder,
   AttachmentBuilder,
   AuditLogEvent,
+  type ButtonBuilder,
   ChannelType,
+  ContainerBuilder,
   escapeInlineCode,
   escapeMarkdown,
+  FileBuilder,
   type Guild,
   type GuildBan,
   type GuildMember,
   type Message,
+  MessageFlags,
   type NonThreadGuildBasedChannel,
   OverwriteType,
   type PartialGuildMember,
   type PartialMessage,
+  PermissionFlagsBits,
   type PermissionOverwrites,
+  type PermissionsBitField,
+  type PermissionsString,
   type ReadonlyCollection,
   type Role,
   type SendableChannels,
   type Snowflake,
+  TextDisplayBuilder,
   type VoiceState,
 } from 'discord.js';
 import { cache } from '@/cache';
 import { Injectable, inject } from '@/core';
 import { getGuildSettings, updateGuildSettings } from '@/db';
 import { type MessageKey, translator } from '@/i18n';
+import { reportError } from '@/logger';
 import { InvitesService } from '@/modules/invites/invites.service';
 import { type ExpectedAction, ModerationService } from '@/modules/moderation/moderation.service';
 import { type Actor, AuditService } from './audit.service';
+import { detailsButton } from './components/log-details.button';
+import { type DetailSection, LogDetailsService } from './log-details.service';
 
 /** The event categories the server log can report. Also the i18n keys under `logs.events`. */
 export const logEvents = [
@@ -72,8 +84,9 @@ const emojis: Record<LogEvent, string> = {
   voiceModeration: '🔇',
 };
 
-// A plain message holds 2000 characters; quoted member text is kept short so one event stays one line.
-const messageLimit = 2000;
+// A Components V2 message holds 4000 characters of text; quoted member text is kept short so one
+// event stays one line.
+const messageLimit = 3900;
 const snippetLimit = 150;
 const listLimit = 600;
 
@@ -138,7 +151,27 @@ type Line = { emoji?: string; text: string };
 interface Post {
   lines: Line[];
   files?: AttachmentBuilder[];
+  /** Kept behind a "See changes" button so the channel shows one line per entry. */
+  details?: DetailSection[];
 }
+
+// Up to this many permissions are named in the line itself; more go behind the button.
+const inlinePermissions = 5;
+
+const permissionName = (tr: Tr, flag: PermissionsString) =>
+  tr(`logs.permissions.${flag}` as MessageKey);
+
+// A renamed permission keeps its old name as an alias for the same bit, and toArray() returns both
+// (ManageEmojisAndStickers and ManageGuildExpressions). The later name in PermissionFlagsBits is the
+// current one, and the Map keeps the last value set for a key.
+const currentName = new Map(
+  Object.entries(PermissionFlagsBits).map(([flag, bit]) => [bit, flag as PermissionsString]),
+);
+
+/** The permissions set in `bits`, one name per bit. */
+const flagsOf = (bits: Readonly<PermissionsBitField>): PermissionsString[] => [
+  ...new Set(bits.toArray().map((flag) => currentName.get(PermissionFlagsBits[flag]) ?? flag)),
+];
 
 /** Where an event happened; threads are ignored with their parent channel. */
 interface Source {
@@ -162,32 +195,45 @@ type ChannelWithOverwrites = NonThreadGuildBasedChannel & {
   permissionOverwrites?: { cache: Map<string, PermissionOverwrites> };
 };
 
-const permissionState = (overwrite: PermissionOverwrites | undefined, flag: string) =>
-  overwrite?.allow.has(flag as never) ? '✅' : overwrite?.deny.has(flag as never) ? '❌' : '➖';
+type PermissionState = 'allow' | 'deny' | 'default';
 
-/** One entry per role or member whose overwrite changed, e.g. "<@&id>: SendMessages from ➖ to ❌". */
+const permissionState = (
+  overwrite: PermissionOverwrites | undefined,
+  flag: PermissionsString,
+): PermissionState =>
+  overwrite?.allow.has(flag) ? 'allow' : overwrite?.deny.has(flag) ? 'deny' : 'default';
+
+interface OverwriteChanges {
+  targets: string[];
+  count: number;
+  sections: DetailSection[];
+}
+
+/** Per role or member, the permissions now allowed, now denied and back to default. */
 function overwriteChanges(
   tr: Tr,
   before: ChannelWithOverwrites,
   after: ChannelWithOverwrites,
-): string[] {
+): OverwriteChanges {
   const old = before.permissionOverwrites?.cache ?? new Map<string, PermissionOverwrites>();
   const now = after.permissionOverwrites?.cache ?? new Map<string, PermissionOverwrites>();
-  const lines: string[] = [];
+  const result: OverwriteChanges = { targets: [], count: 0, sections: [] };
   for (const id of new Set([...old.keys(), ...now.keys()])) {
     const a = old.get(id);
     const b = now.get(id);
-    const flags = new Set([
-      ...(a?.allow.toArray() ?? []),
-      ...(a?.deny.toArray() ?? []),
-      ...(b?.allow.toArray() ?? []),
-      ...(b?.deny.toArray() ?? []),
+    const flags = new Set<PermissionsString>([
+      ...(a ? flagsOf(a.allow) : []),
+      ...(a ? flagsOf(a.deny) : []),
+      ...(b ? flagsOf(b.allow) : []),
+      ...(b ? flagsOf(b.deny) : []),
     ]);
-    const changes = [...flags]
-      .map((flag) => [flag, permissionState(a, flag), permissionState(b, flag)] as const)
-      .filter(([, from, to]) => from !== to)
-      .map(([flag, from, to]) => tr('logs.log.flagChange', { flag, from, to }));
-    if (changes.length === 0) continue;
+    const moved: Record<PermissionState, string[]> = { allow: [], deny: [], default: [] };
+    for (const flag of flags) {
+      const to = permissionState(b, flag);
+      if (permissionState(a, flag) !== to) moved[to].push(permissionName(tr, flag));
+    }
+    const changed = moved.allow.length + moved.deny.length + moved.default.length;
+    if (changed === 0) continue;
     const type = (b ?? a)?.type;
     const target =
       id === after.guild.id
@@ -195,9 +241,19 @@ function overwriteChanges(
         : type === OverwriteType.Member
           ? `<@${id}>`
           : `<@&${id}>`;
-    lines.push(`${target}: ${changes.join(', ')}`);
+    const list = (names: string[]) => names.join(', ');
+    result.targets.push(target);
+    result.count += changed;
+    result.sections.push({
+      heading: target,
+      lines: [
+        moved.allow.length > 0 && tr('logs.log.allowedNow', { permissions: list(moved.allow) }),
+        moved.deny.length > 0 && tr('logs.log.deniedNow', { permissions: list(moved.deny) }),
+        moved.default.length > 0 && tr('logs.log.defaultNow', { permissions: list(moved.default) }),
+      ].filter((line): line is string => typeof line === 'string'),
+    });
   }
-  return lines;
+  return result;
 }
 
 /** Reads a channel setting that only some channel types have, so before and after can be compared. */
@@ -222,6 +278,7 @@ export class LogsService {
   private readonly moderation = inject(ModerationService);
   private readonly audit = inject(AuditService);
   private readonly invites = inject(InvitesService);
+  private readonly detailStore = inject(LogDetailsService);
 
   /** For an action the bot just took: 'skip' when its case already shows in this channel, else who asked. */
   private async botAction(
@@ -271,15 +328,45 @@ export class LogsService {
     }
     const built = await build(translator(guild.preferredLocale));
     if (!built) return;
-    const { lines, files } = Array.isArray(built) ? { lines: built, files: [] } : built;
+    const { lines, files = [], details } = Array.isArray(built) ? { lines: built } : built;
     if (lines.length === 0) return;
     const time = timestamp(Date.now(), 'T');
-    const content = lines
-      .map((line) => `${line.emoji ?? emojis[event]} ${time} ${line.text}`)
-      .join('\n');
-    await resolved.channel
-      .send({ content: truncate(content, messageLimit), files, allowedMentions: { parse: [] } })
-      .catch(() => undefined);
+    const texts = lines.map((line) =>
+      truncate(`${line.emoji ?? emojis[event]} ${time} ${line.text}`, messageLimit / lines.length),
+    );
+    // Components V2: no content or embeds, and attachments only show through a file component.
+    const container = new ContainerBuilder().addTextDisplayComponents(
+      texts.map((text) => new TextDisplayBuilder().setContent(text)),
+    );
+    for (const file of files) {
+      container.addFileComponents(new FileBuilder().setURL(`attachment://${file.name}`));
+    }
+    // Without the stored details the entry still goes out, as the line without its button.
+    const detailId =
+      details && details.length > 0
+        ? await this.detailStore.store(guild.id, texts.join('\n'), details).catch((error) => {
+            reportError(error, { guildId: guild.id, event }, 'Failed to store log details');
+            return null;
+          })
+        : null;
+    if (detailId !== null) {
+      container.addActionRowComponents(
+        new ActionRowBuilder<ButtonBuilder>().addComponents(
+          detailsButton(guild.preferredLocale, detailId),
+        ),
+      );
+    }
+    try {
+      await resolved.channel.send({
+        components: [container],
+        files,
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    } catch {
+      if (detailId !== null)
+        await this.detailStore.remove(guild.id, detailId).catch(() => undefined);
+    }
   }
 
   /** "<@id>", or "<@moderator> (through roboteco)" when the bot acted on a moderator's behalf. */
@@ -705,7 +792,8 @@ export class LogsService {
       const show = (t: string) => (t ? quote(t) : none);
       changes.push(change('logs.log.changeTopic', show(topic(before)), show(topic(after))));
     }
-    if (before.parentId !== after.parentId) {
+    const moved = before.parentId !== after.parentId;
+    if (moved) {
       const show = (c: NonThreadGuildBasedChannel) =>
         c.parent ? escapeMarkdown(c.parent.name) : none;
       changes.push(change('logs.log.changeCategory', show(before), show(after)));
@@ -735,8 +823,17 @@ export class LogsService {
       );
     }
     const overwrites = overwriteChanges(tr, before, after);
-    if (overwrites.length > 0) {
-      changes.push(tr('logs.log.changeOverwrites', { changes: overwrites.join('; ') }));
+    // Moving into a category and syncing replaces the whole permission set; listing every flag that
+    // differs between the two categories buries the one thing that happened.
+    if (moved && after.permissionsLocked && after.parent) {
+      changes.push(tr('logs.log.changeSynced', { category: escapeMarkdown(after.parent.name) }));
+    } else if (overwrites.count > 0) {
+      changes.push(
+        tr('logs.log.changeOverwrites', {
+          count: overwrites.count,
+          targets: overwrites.targets.join(', '),
+        }),
+      );
     }
 
     // Channel updates also fire for position tweaks; skip when nothing tracked changed.
@@ -744,18 +841,21 @@ export class LogsService {
 
     await this.post(after.guild, 'channelUpdate', undefined, async () => {
       const actions = [
-        ...(overwrites.length > 0
+        ...(overwrites.count > 0
           ? [
               AuditLogEvent.ChannelOverwriteCreate,
               AuditLogEvent.ChannelOverwriteUpdate,
               AuditLogEvent.ChannelOverwriteDelete,
             ]
           : []),
-        ...(changes.length > (overwrites.length > 0 ? 1 : 0) ? [AuditLogEvent.ChannelUpdate] : []),
+        ...(changes.length > (overwrites.count > 0 ? 1 : 0) ? [AuditLogEvent.ChannelUpdate] : []),
       ];
       const actor = await this.audit.find(after.guild, actions, after.id);
       const vars = { channel: after.toString(), changes: changes.join(', ') };
-      return [{ text: this.sentence(tr, after.guild, 'channelUpdate', vars, actor) }];
+      return {
+        lines: [{ text: this.sentence(tr, after.guild, 'channelUpdate', vars, actor) }],
+        details: overwrites.sections,
+      };
     });
   }
 
@@ -771,18 +871,22 @@ export class LogsService {
   async roleDeleted(role: Role): Promise<void> {
     await this.post(role.guild, 'roleDelete', undefined, async (tr) => {
       const actor = await this.audit.find(role.guild, [AuditLogEvent.RoleDelete], role.id);
-      const permissions = role.permissions.toArray();
-      const vars = { role: `@${escapeMarkdown(role.name)}` };
-      return [
-        {
-          text: this.details(this.sentence(tr, role.guild, 'roleDelete', vars, actor), [
-            permissions.length > 0 &&
-              tr('logs.log.hadPermissions', {
-                permissions: truncate(permissions.join(', '), listLimit),
-              }),
-          ]),
-        },
-      ];
+      const permissions = flagsOf(role.permissions).map((flag) => permissionName(tr, flag));
+      const name = `@${escapeMarkdown(role.name)}`;
+      const many = permissions.length > inlinePermissions;
+      return {
+        lines: [
+          {
+            text: this.details(this.sentence(tr, role.guild, 'roleDelete', { role: name }, actor), [
+              permissions.length > 0 &&
+                (many
+                  ? tr('logs.log.hadPermissionsCount', { count: permissions.length })
+                  : tr('logs.log.hadPermissions', { permissions: permissions.join(', ') })),
+            ]),
+          },
+        ],
+        details: many ? [{ heading: name, lines: [permissions.join(', ')] }] : undefined,
+      };
     });
   }
 
@@ -806,13 +910,28 @@ export class LogsService {
         change('logs.log.changeMentionable', yesNo(before.mentionable), yesNo(after.mentionable)),
       );
     }
-    const added = after.permissions.toArray().filter((p) => !before.permissions.has(p));
-    const removed = before.permissions.toArray().filter((p) => !after.permissions.has(p));
-    if (added.length > 0) {
-      changes.push(tr('logs.log.permissionsAdded', { permissions: added.join(', ') }));
-    }
-    if (removed.length > 0) {
-      changes.push(tr('logs.log.permissionsRemoved', { permissions: removed.join(', ') }));
+    const added = flagsOf(after.permissions)
+      .filter((p) => !before.permissions.has(p))
+      .map((flag) => permissionName(tr, flag));
+    const removed = flagsOf(before.permissions)
+      .filter((p) => !after.permissions.has(p))
+      .map((flag) => permissionName(tr, flag));
+    const many = added.length + removed.length > inlinePermissions;
+    if (many) {
+      changes.push(
+        removed.length === 0
+          ? tr('logs.log.permissionsAddedCount', { count: added.length })
+          : added.length === 0
+            ? tr('logs.log.permissionsRemovedCount', { count: removed.length })
+            : tr('logs.log.permissionsCount', { added: added.length, removed: removed.length }),
+      );
+    } else {
+      if (added.length > 0) {
+        changes.push(tr('logs.log.permissionsAdded', { permissions: added.join(', ') }));
+      }
+      if (removed.length > 0) {
+        changes.push(tr('logs.log.permissionsRemoved', { permissions: removed.join(', ') }));
+      }
     }
 
     // Role updates also fire for position changes; skip when nothing tracked changed.
@@ -821,7 +940,14 @@ export class LogsService {
     await this.post(after.guild, 'roleUpdate', undefined, async () => {
       const actor = await this.audit.find(after.guild, [AuditLogEvent.RoleUpdate], after.id);
       const vars = { role: after.toString(), changes: changes.join(', ') };
-      return [{ text: this.sentence(tr, after.guild, 'roleUpdate', vars, actor) }];
+      const lines = [
+        added.length > 0 && tr('logs.log.addedList', { permissions: added.join(', ') }),
+        removed.length > 0 && tr('logs.log.removedList', { permissions: removed.join(', ') }),
+      ].filter((line): line is string => typeof line === 'string');
+      return {
+        lines: [{ text: this.sentence(tr, after.guild, 'roleUpdate', vars, actor) }],
+        details: many ? [{ heading: after.toString(), lines }] : undefined,
+      };
     });
   }
 

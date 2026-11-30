@@ -3,6 +3,8 @@ import { after, test } from 'node:test';
 import {
   AuditLogEvent,
   Collection,
+  ComponentType,
+  MessageFlags,
   OverwriteType,
   PermissionFlagsBits,
   PermissionsBitField,
@@ -12,15 +14,16 @@ import '@/app.module';
 import { closeCache } from '@/cache';
 import { inject } from '@/core';
 import { closeDb, db, schema, updateGuildSettings } from '@/db';
+import { t } from '@/i18n';
 import { AuditService } from '@/modules/logs/audit.service';
 import { GuildMemberRemoveEvent } from '@/modules/logs/events/guild-member-remove.event';
 import { LogsService } from '@/modules/logs/logs.service';
 import { ModerationService } from '@/modules/moderation/moderation.service';
 import { uniqueGuildId } from '../plugins/fakes';
 
-// The log module posts plain-text lines (emoji + time + sentence) to the configured channel.
-// These tests assert the stable contract — whether a line is posted, and the ids/text it carries —
-// not the translated wording, which lives in the locale files.
+// The log module posts one Components V2 container per entry (emoji, time and sentence) to the
+// configured channel. These tests assert the stable contract, whether an entry is posted and the
+// ids and text it carries, not the translated wording, which lives in the locale files.
 const service = new LogsService();
 const LOG = 'logchan00000000001';
 const created: string[] = [];
@@ -31,14 +34,29 @@ after(async () => {
   await closeCache();
 });
 
-/** Captures the text content the log channel would receive. */
+/** Every text display in a Components V2 payload, which is all the text a reader sees. */
+function textOf(payload: any): string {
+  const out: string[] = [];
+  const walk = (node: any) => {
+    if (node.type === ComponentType.TextDisplay) out.push(node.content);
+    for (const child of node.components ?? []) walk(child);
+  };
+  for (const component of payload.components ?? []) {
+    walk(typeof component.toJSON === 'function' ? component.toJSON() : component);
+  }
+  return out.join('\n');
+}
+
+/** Captures the text the log channel would receive, and checks every post is a container. */
 function logChannel(id = LOG) {
   const sent: string[] = [];
   const channel = {
     id,
     isSendable: () => true,
     send: async (payload: any) => {
-      sent.push(payload.content ?? '');
+      assert.equal(payload.content, undefined, 'Components V2 messages carry no content');
+      assert.ok(payload.flags & MessageFlags.IsComponentsV2, 'posted as Components V2');
+      sent.push(textOf(payload));
       return {};
     },
   };
@@ -303,8 +321,15 @@ test('a role permission change is logged with the permissions that moved', async
     { ...base, permissions: new PermissionsBitField([PermissionFlagsBits.BanMembers]) } as any,
   );
   assert.equal(sent.length, 1);
-  assert.ok(sent[0]?.includes('BanMembers'), 'names the added permission');
-  assert.ok(sent[0]?.includes('KickMembers'), 'names the removed permission');
+  assert.ok(
+    sent[0]?.includes(t('en-US', 'logs.permissions.BanMembers')),
+    'names the added permission',
+  );
+  assert.ok(
+    sent[0]?.includes(t('en-US', 'logs.permissions.KickMembers')),
+    'names the removed permission',
+  );
+  assert.ok(!sent[0]?.includes('BanMembers'), 'by its name, not the API flag');
 });
 
 test('a channel permission-overwrite change is logged', async () => {
@@ -327,7 +352,7 @@ test('a channel permission-overwrite change is logged', async () => {
     } as any,
   );
   assert.equal(sent.length, 1);
-  assert.ok(sent[0]?.includes('SendMessages'), 'names the permission whose overwrite changed');
+  assert.ok(sent[0]?.includes('<@&r1>'), 'names the role whose overwrite changed');
 });
 
 test('a bot that leaves is skipped, but a bot that is kicked is logged', async () => {

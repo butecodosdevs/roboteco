@@ -461,3 +461,19 @@ export const commandPublishes = pgTable('command_publishes', {
   publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** What a server-log entry's "See changes" button shows; deleted after 30 days and with the server. */
+export const logDetails = pgTable(
+  'log_details',
+  {
+    id: serial('id').primaryKey(),
+    guildId: text('guild_id').notNull(),
+    title: text('title').notNull(),
+    sections: jsonb('sections').$type<{ heading: string; lines: string[] }[]>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('log_details_guild_idx').on(table.guildId),
+    index('log_details_created_idx').on(table.createdAt),
+  ],
+);
