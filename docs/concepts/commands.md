@@ -41,7 +41,7 @@ The hash only knows what this code published. If the list in Discord was changed
 
 ## Cards
 
-Anything the bot shows in a box is a **card**: a Components V2 container with no accent color, so Discord draws no colored strip and every card looks the same. Build them with `cardMessage` and `cardEdit` from `@/lib/card`; `EmbedBuilder` is rejected by `pnpm lint`.
+Anything the bot shows in a box is a **card**: a Components V2 container with no accent color, so Discord draws no colored strip and every card looks the same. Build them with `cardMessage` and `cardEdit` from `@/lib/card`; `pnpm lint` rejects `EmbedBuilder`, `setAccentColor` and an `accent_color` key.
 
 A `Card` has an `author` line (with `authorIcon`), a `title` (a link when `url` is set), a `description`, `fields` (each shown as **name**: value), a `thumbnail`, an `image`, a `footer` (small text, with `timestamp` as a Discord timestamp) and `rows` of buttons or selects, which sit inside the card.
 

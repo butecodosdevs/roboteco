@@ -128,5 +128,12 @@ or {
   },
   or { `new EmbedBuilder($...)`, `EmbedBuilder.from($...)` } as $d where {
     register_diagnostic(span=$d, message="Bot cards are Components V2 containers: build them with cardMessage or cardEdit from @/lib/card, not EmbedBuilder.")
+  },
+  `$box.setAccentColor($...)` as $d where {
+    register_diagnostic(span=$d, message="Cards are ghost-themed (no accent color). Show state in the text instead.")
+  },
+  or { JsPropertyObjectMember(name=$key), JsShorthandPropertyObjectMember(name=$key) } as $d where {
+    $key <: or { `accent_color`, `'accent_color'`, `"accent_color"` },
+    register_diagnostic(span=$d, message="Cards are ghost-themed (no accent color). Show state in the text instead.")
   }
 }

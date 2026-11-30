@@ -60,6 +60,7 @@ They are caught before review, by people and AI agents alike.
 **Style**
 
 - Boxed messages are cards: `new EmbedBuilder(...)` and `EmbedBuilder.from(...)` are errors; use `cardMessage` / `cardEdit` from `@/lib/card` ([cards](commands.md#cards)).
+- Cards have no accent color: `.setAccentColor(...)` and an `accent_color` key are errors.
 
 The cross-file checker reads imports and decorator lists from the text, so keep files formatted with `pnpm format`.
 

@@ -19,7 +19,7 @@ Read [docs/README.md](docs/README.md) first. Each concept doc explains what the 
 - Change the database only through `src/db/schema.ts` + `pnpm db:generate`. Commit the generated migration and never edit one that is already committed. See [database](docs/concepts/database.md).
 - Use `inject(Service)` for shared state. Never use module-level mutable state.
 - Components and staff-only buttons must check permissions themselves. Messages the bot posts on behalf of a member use `allowedMentions: { parse: [] }`.
-- Boxed messages are cards: Components V2 containers built with `cardMessage` / `cardEdit` from `@/lib/card`, with no accent color. Show state in the text. `pnpm lint` rejects `EmbedBuilder` ([cards](docs/concepts/commands.md#cards)).
+- Boxed messages are cards: Components V2 containers built with `cardMessage` / `cardEdit` from `@/lib/card`, with no accent color. Show state in the text. `pnpm lint` rejects `EmbedBuilder` and accent colors ([cards](docs/concepts/commands.md#cards)).
 - Time-based work goes through `schedule()` and a `@Job`, never `setTimeout`.
 - Plugins reach bot data only through `@Expose`d service methods with zod input and output schemas. Never give them raw database or Discord access, and never add host functions other than `call` ([plugins](docs/concepts/plugins.md#how-it-works)).
 - Use Valkey (`@/cache`) for counters, cooldowns and expiring state, with atomic commands and a TTL. Use Postgres for anything that must last ([cache](docs/concepts/cache.md)).
