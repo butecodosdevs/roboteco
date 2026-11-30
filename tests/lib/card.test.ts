@@ -7,7 +7,7 @@ import {
   ComponentType,
   MessageFlags,
 } from 'discord.js';
-import { cardComponentLimit, cardEdit, cardMessage, cardTextLimit } from '@/lib/card';
+import { CardError, cardEdit, cardMessage, cardTextLimit } from '@/lib/card';
 import { cardText, containers, textLength } from '../card-text';
 
 const button = (id: string) =>
@@ -96,9 +96,65 @@ test('more components than Discord allows is refused before sending', () => {
         { title: 'one', rows },
         { title: 'two', rows: rows.slice(0, 2) },
       ]),
-    /card_too_large: \d+ components/,
+    (error) => error instanceof CardError && error.reason === 'too_large',
   );
-  assert.ok(cardComponentLimit === 40);
+});
+
+test('a thumbnail counts toward the 40 components: exactly 40 is sent, 41 is refused', () => {
+  const rows = Array.from({ length: 6 }, (_, r) =>
+    new ActionRowBuilder<ButtonBuilder>().addComponents(
+      Array.from({ length: 5 }, (_, b) => button(`${r}-${b}`)),
+    ),
+  );
+  // Container, section, title, thumbnail, then 6 rows of a row and 5 buttons: 4 + 36.
+  const card = { title: 'x', thumbnail: 'https://a/t.png', rows };
+  assert.doesNotThrow(() => cardMessage(card));
+  assert.throws(
+    () => cardMessage(card, { text: 'one more' }),
+    (error) => error instanceof CardError && error.reason === 'too_large',
+  );
+});
+
+test('with no title or description, the thumbnail sits beside the fields', () => {
+  const [box] = containers(
+    cardMessage({ thumbnail: 'https://a/t.png', fields: [{ name: 'Count', value: '3' }] }),
+  );
+  const [section, ...rest] = box?.components ?? [];
+  assert.equal(section?.type, ComponentType.Section);
+  assert.equal(rest.length, 0, 'the fields are not repeated below');
+  assert.equal(cardText({ components: [section] }), '**Count**: 3');
+  assert.equal((section as any).accessory?.media?.url, 'https://a/t.png');
+});
+
+test('a card with only a picture shows it, and a card with nothing adds no empty box', () => {
+  const [box] = containers(cardMessage({ thumbnail: 'https://a/t.png' }));
+  const gallery = box?.components?.[0] as any;
+  assert.equal(gallery?.type, ComponentType.MediaGallery);
+  assert.deepEqual(
+    gallery.items.map((item: any) => item.media.url),
+    ['https://a/t.png'],
+  );
+
+  const textOnly = cardMessage([{}, { title: 'kept' }], { text: 'hello' });
+  assert.equal(containers(textOnly).length, 1, 'the empty card is skipped');
+  assert.throws(
+    () => cardMessage({}),
+    (error) => error instanceof CardError && error.reason === 'empty',
+  );
+});
+
+test('a cut never splits an emoji, a mention or a link', () => {
+  // Each text is just over the limit, and the cut point lands inside the last element.
+  const cases = [
+    { text: `${'a'.repeat(3998)}${'😀'.repeat(5)}`, kept: 'a'.repeat(3998) },
+    { text: `${'a'.repeat(3995)}<@123456789012345678>${'b'.repeat(10)}`, kept: 'a'.repeat(3995) },
+    { text: `${'a'.repeat(3990)}[label](https://a.b/c)${'b'.repeat(10)}`, kept: 'a'.repeat(3990) },
+  ];
+  for (const { text, kept } of cases) {
+    const shown = cardText(cardMessage({ description: text }));
+    assert.doesNotMatch(shown, /[\uD800-\uDFFF]/u, 'no half of a surrogate pair');
+    assert.equal(shown, `${kept}…`);
+  }
 });
 
 test('flags: always Components V2, ephemeral only when asked, and an edit clears the old format', () => {

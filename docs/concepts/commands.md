@@ -62,7 +62,7 @@ await message.edit({ ...cardEdit(card), allowedMentions: { parse: [] } });
 - **Sending or editing.** `cardMessage` is for `send`, `reply` and `followUp`. `cardEdit` is for `edit`, `update` and `editReply`. Discord lets an edit turn a classic message into Components V2, never back, and only when the same edit clears `content` and `embeds`, which `cardEdit` does. Messages posted before this change convert the next time the bot edits them.
 - **No `content` beside a card.** A Components V2 message rejects `content`, so text that used to sit next to an embed goes into the card, or in `cardMessage(cards, { text })` above it.
 - **States.** When a card has states (a case type, a suggestion's status, a giveaway that ended), say the state in the text: a word, with an emoji next to it if it helps people scan.
-- **Limits.** Discord allows 40 components and 4000 characters of text per message. `cardMessage` cuts the longest text until it fits, and throws `card_too_large` when there are too many components.
+- **Limits.** Discord allows 40 components and 4000 characters of text per message. `cardMessage` cuts the longest text until it fits, and throws a `CardError` (`too_large`) when there are too many components.
 
 ## Cooldowns
 
