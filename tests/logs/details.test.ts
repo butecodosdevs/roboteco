@@ -452,3 +452,47 @@ test('details are deleted when the entry they belong to could not be posted', as
     .where(eq(schema.logDetails.guildId, guild.id));
   assert.equal(rows.length, 0);
 });
+
+test("another server's member pressing a copied details button sees nothing of the first server", async () => {
+  const { guild, posts } = await guildIn();
+  await service.channelUpdated(
+    channel(guild, {}, [overwrite('secretrole0000001', [])]),
+    channel(guild, {}, [overwrite('secretrole0000001', [PermissionFlagsBits.SendMessages])]),
+  );
+  const [customId] = read(posts[0]).buttons;
+  const other = (await guildIn()).guild;
+  const answer = await press(other, customId as string);
+  assert.equal(answer.payload.content, t('en-US', 'logs.details.expired'));
+  assert.equal(answer.payload.components, undefined);
+  assert.ok(!JSON.stringify(answer.payload).includes('secretrole0000001'));
+  const own = await press(guild, customId as string);
+  assert.ok(read(own.payload).text.includes('secretrole0000001'), 'its own server still sees it');
+});
+
+test('every details page fits one message: 40 components and 4000 characters', async () => {
+  const { guild, posts } = await guildIn();
+  const roles = Array.from({ length: 60 }, (_, i) => `role${String(i).padStart(3, '0')}`);
+  const P = PermissionFlagsBits;
+  const many = Object.values(P).slice(0, 40);
+  await service.channelUpdated(
+    channel(
+      guild,
+      {},
+      roles.map((id) => overwrite(id, [])),
+    ),
+    channel(
+      guild,
+      {},
+      roles.map((id, i) => overwrite(id, i % 10 === 0 ? many : [P.SendMessages])),
+    ),
+  );
+  const pages = await allPages(guild, read(posts[0]).buttons[0] as string);
+  assert.ok(pages.length > 2);
+  for (const [index, page] of pages.entries()) {
+    const { components, characters } = size(page);
+    assert.ok(components <= 40, `page ${index + 1} has ${components} components`);
+    assert.ok(characters <= 4000, `page ${index + 1} has ${characters} characters`);
+  }
+  const text = pages.map((page) => read(page).text).join('\n');
+  for (const role of roles) assert.ok(text.includes(`<@&${role}>`), `${role} is on a page`);
+});
