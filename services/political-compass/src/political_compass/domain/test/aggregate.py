@@ -136,7 +136,14 @@ class CompassTest:
 
     # ---- sharing ------------------------------------------------------------
 
-    def enable_sharing(self, share_token: str, now: datetime | None = None) -> SharingEnabled:
+    def enable_sharing(
+        self, share_token: str, now: datetime | None = None
+    ) -> SharingEnabled | None:
+        """Starting twice emits nothing: the bot would post the link twice and only
+        remember one message, and an outbox retry after a lost response would do the
+        same."""
+        if self.share_token is not None:
+            return None
         self.share_token = share_token
         return SharingEnabled(
             occurred_at=now or datetime.now(UTC),
@@ -146,6 +153,12 @@ class CompassTest:
             channel_id=self.channel_id,
             user_id=self.user_id,
         )
+
+    def release_claim(self) -> None:
+        """Lets the member back in from a new browser. Only the bot reaches this, from
+        `/compasso-politico`, after the member proved who they are there."""
+        self.claimed_at = None
+        self.claim_cookie = None
 
     def disable_sharing(self, now: datetime | None = None) -> SharingDisabled | None:
         """Stopping twice is not an error, and emits nothing the second time."""

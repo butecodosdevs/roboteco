@@ -6,60 +6,12 @@
  * server's; every render starts from the payload it just returned.
  */
 
+import { texts } from './i18n.js';
+
 const API = 'api';
 
-/** pt-BR copy lives here because the page is pt-BR only. The bot's i18n covers the
- * command; inventing a second translation layer for two files is not worth it. */
-const T = {
-  noticeTitle: 'Antes de começar',
-  noticeLede:
-    'São 62 afirmações em 6 páginas. Nada é salvo até você aceitar, e você pode parar a qualquer momento.',
-  noticePoints: [
-    ['O que fica guardado', 'suas respostas, o resultado e a qual servidor e membro o teste pertence.'],
-    [
-      'Compartilhar é opcional e você pode parar',
-      'ninguém vê nada até você apertar o botão de compartilhamento, e apertar de novo encerra. O resultado nunca é publicado sozinho.',
-    ],
-    [
-      'Ao ativar, seu nome e um link vão para o canal',
-      'onde você rodou o comando, e quem abrir o link vê suas respostas e quanto tempo você levou em cada afirmação.',
-    ],
-    ['Nada sai daqui', 'nenhuma resposta é enviada para fora do bot e do banco dele.'],
-    ['Dá para apagar', 'o /privacy delete apaga o teste e mata qualquer link que ainda exista.'],
-  ],
-  accept: 'Aceitar e começar',
-  resume: 'Continuar',
-  page: 'Página',
-  of: 'de',
-  next: 'Salvar e continuar',
-  back: 'Voltar',
-  legend: 'Sua posição',
-  options: ['Concordo totalmente', 'Concordo', 'Discordo', 'Discordo totalmente'],
-  finishedTitle: 'Seu resultado',
-  again: 'Refazer',
-  shareOn: 'Compartilhamento ativo',
-  shareOff: 'Compartilhamento desativado',
-  shareEnable: 'Ativar compartilhamento',
-  shareDisable: 'Parar',
-  shareOnStatus: 'Compartilhamento ativo. Quem tem o link vê seu progresso em tempo real.',
-  shareOffStatus: 'Só você está vendo. Ativar publica seu nome e um link no canal do comando.',
-  shareEndedStatus: 'Compartilhamento encerrado. O link deixou de funcionar.',
-  loading: 'Carregando…',
-  errorTitle: 'Não foi possível abrir o teste',
-  errors: {
-    not_found: 'Este link não existe. Rode /compasso-politico de novo no Discord.',
-    not_your_token: 'Este link já foi usado por outra pessoa. Rode /compasso-politico para pegar um novo.',
-    invite_expired: 'Este link expirou. Rode /compasso-politico para pegar um novo.',
-    finished: 'Este teste já foi concluído.',
-    network: 'Falha de conexão. Verifique sua internet e tente de novo.',
-  },
-  quadrants: {
-    auth_left: 'Autoritário de esquerda',
-    auth_right: 'Autoritário de direita',
-    lib_left: 'Libertário de esquerda',
-    lib_right: 'Libertário de direita',
-  },
-};
+// The copy lives in `i18n.js`, in both locales; the browser picks one.
+const T = texts();
 
 const view = document.getElementById('view');
 const sharebar = document.getElementById('sharebar');
@@ -167,7 +119,7 @@ shareToggle.addEventListener('click', async () => {
 
 function renderNotice() {
   const card = el('section', { class: 'card notice' });
-  card.append(el('p', { class: 'eyebrow', text: 'Compasso político' }));
+  card.append(el('p', { class: 'eyebrow', text: T.noticeEyebrow }));
   card.append(el('h2', { text: T.noticeTitle }));
   card.append(el('p', { class: 'lede', text: T.noticeLede }));
   const list = el('ul');
@@ -290,7 +242,7 @@ function renderTest() {
 
   const card = el('section', { class: 'card' });
   card.append(
-    el('p', { class: 'eyebrow', text: `Afirmação ${statement.id}` }),
+    el('p', { class: 'eyebrow', text: `${T.statement} ${statement.id}` }),
     el('p', { class: 'statement', id: 'statement-text', text: statement.text }),
     fieldset,
     el('div', { class: 'actions' }, back, el('span', { class: 'spacer' }), next),

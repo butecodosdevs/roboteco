@@ -1,6 +1,7 @@
 import { type ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { Command, inject } from '@/core';
 import { localize, translator } from '@/i18n';
+import { reportError } from '@/logger';
 import { CompassService } from '../../compass.service';
 
 /**
@@ -38,6 +39,17 @@ export class CompassCommand {
         flags: MessageFlags.Ephemeral,
       });
     }
+
+    // Discord has just proved who is asking, so this is the one place that can undo
+    // an expired or lost claim. Failing to reach the service is not fatal here: the
+    // link still works for a browser that still holds its cookie.
+    await this.service
+      .reclaim({
+        guildId: interaction.guildId,
+        userId: interaction.user.id,
+        channelId: interaction.channelId,
+      })
+      .catch((error) => reportError(error, { user: interaction.user.id }, 'Compass claim reclaim'));
 
     return interaction.reply({
       content: [tr('compass.linkIntro'), url, '', tr('compass.linkNotice')].join('\n'),

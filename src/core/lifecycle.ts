@@ -12,7 +12,17 @@ export async function purgeGuildData(guildId: string): Promise<void> {
 }
 
 export async function eraseUserData(userId: string, guildId?: string): Promise<void> {
-  for (const { instance } of registered) await instance.onUserErase?.(userId, guildId);
+  const failures: unknown[] = [];
+  for (const { instance } of registered) {
+    // Every module gets its turn even after one fails; the member asked for all of
+    // it, and a half-erase reported as success is worse than an error.
+    try {
+      await instance.onUserErase?.(userId, guildId);
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length > 0) throw new AggregateError(failures, 'User erase failed');
 }
 
 export function registerCommandNames(names: Iterable<string>): void {

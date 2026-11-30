@@ -12,8 +12,8 @@ from political_compass.domain.statements import BY_ID, PAGE_COUNT, STATEMENTS
 from political_compass.domain.test import CompassTest
 
 
-#: What the member's own page shows. The full statement text only for the one on
-#: screen, so a refresh cannot reveal the whole questionnaire at once.
+#: What the member's own page shows. The full catalogue is public via `/catalogue`;
+#: what is private here is the answers, not the statements.
 def own_view(test: CompassTest) -> dict[str, object]:
     answered, total = test.progress
     current_id = test.resume()

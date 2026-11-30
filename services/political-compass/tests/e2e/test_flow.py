@@ -69,7 +69,7 @@ async def test_an_invite_signed_with_another_key_is_refused(
     assert response.status_code == 404
 
 
-async def test_the_claim_is_single_use_across_browsers(
+async def test_the_second_browser_is_forbidden_not_told_the_test_is_gone(
     client: httpx.AsyncClient, invite: str
 ) -> None:
     first = await client.post(f"/political/api/start/{invite}")
@@ -81,7 +81,8 @@ async def test_the_claim_is_single_use_across_browsers(
         transport=client._transport, base_url="http://testserver"
     ) as second:
         response = await second.get(f"/political/api/own/{invite}")
-    assert response.status_code == 410
+    # 403: the test exists, this browser is not the one that owns it.
+    assert response.status_code == 403
     assert response.json()["detail"] == "not_your_token"
 
     # The first browser keeps working, because the cookie matches.
@@ -89,6 +90,107 @@ async def test_the_claim_is_single_use_across_browsers(
         f"/political/api/own/{invite}", cookies={"compass_claim": claim}
     )
     assert again.status_code == 200
+
+
+async def test_the_link_alone_does_not_hand_the_owner_answers_to_another_browser(
+    client: httpx.AsyncClient, invite: str
+) -> None:
+    await client.post(f"/political/api/start/{invite}")
+    await client.post(
+        f"/political/api/test/{invite}",
+        json={"statement_id": 1, "answer": 1, "duration_ms": 1234},
+    )
+
+    async with httpx.AsyncClient(
+        transport=client._transport, base_url="http://testserver"
+    ) as second:
+        response = await second.post(f"/political/api/start/{invite}")
+    # `POST /start` is idempotent for the owner only; the link is in the URL, so it
+    # cannot be the credential.
+    assert response.status_code == 403
+    assert "answers" not in response.json()
+
+
+async def test_the_claim_cannot_be_computed_from_the_link(
+    client: httpx.AsyncClient, invite: str
+) -> None:
+    first = await client.post(f"/political/api/start/{invite}")
+    claim = first.cookies["compass_claim"]
+    # The old bug: the cookie was `edit_token[:32]`, which is in the URL.
+    assert claim != invite[:32]
+    # Nor is it the body, which decodes to `guild:user:channel`.
+    assert claim != invite.partition(".")[0]
+
+
+async def test_concurrent_accepts_do_not_raise_on_the_unique_index(
+    client: httpx.AsyncClient, invite: str
+) -> None:
+    import asyncio
+
+    # A double click on Accept: all of them share no cookie yet, exactly like five
+    # tabs opened at once.
+    responses = await asyncio.gather(
+        *(
+            client.post(f"/political/api/start/{invite}")
+            for _ in range(5)
+        )
+    )
+    statuses = sorted(response.status_code for response in responses)
+    # One claim wins; the rest see "already claimed by another browser". None is a 500.
+    assert statuses.count(200) == 1, statuses
+    assert set(statuses) <= {200, 403}, statuses
+
+
+async def test_the_bot_can_release_a_claim_so_a_locked_out_member_gets_back_in(
+    client: httpx.AsyncClient, invite: str
+) -> None:
+    import hashlib
+    import hmac
+    import json
+    import time
+
+    first = await client.post(f"/political/api/start/{invite}")
+    assert first.status_code == 200
+    # The browser that owned it is gone: no cookie.
+    async with httpx.AsyncClient(
+        transport=client._transport, base_url="http://testserver"
+    ) as second:
+        assert (await second.get(f"/political/api/own/{invite}")).status_code == 403
+
+        body = json.dumps({"edit_token": invite}).encode()
+        timestamp = str(int(time.time()))
+        signature = hmac.new(
+            b"test-invite-secret", f"{timestamp}.".encode() + body, hashlib.sha256
+        ).hexdigest()
+        released = await second.post(
+            "/political/api/reclaim",
+            content=body,
+            headers={
+                "content-type": "application/json",
+                "X-Compass-Signature": signature,
+                "X-Compass-Timestamp": timestamp,
+            },
+        )
+        assert released.status_code == 200
+        assert released.json() == {"released": True}
+
+        # Same member, same invite, new browser: now it can claim the test again.
+        again = await second.post(f"/political/api/start/{invite}")
+    assert again.status_code == 200
+    assert again.json()["total"] == 62
+
+
+async def test_reclaim_without_the_bot_signature_is_refused(
+    client: httpx.AsyncClient, invite: str
+) -> None:
+    await client.post(f"/political/api/start/{invite}")
+    response = await client.post("/political/api/reclaim", json={"edit_token": invite})
+    assert response.status_code == 401
+    # Still claimed: an unsigned caller changed nothing.
+    async with httpx.AsyncClient(
+        transport=client._transport, base_url="http://testserver"
+    ) as second:
+        assert (await second.get(f"/political/api/own/{invite}")).status_code == 403
 
 
 async def test_answers_accumulate_and_finish_freezes_the_coordinates(
@@ -194,7 +296,7 @@ async def test_the_spectator_sees_the_answers_and_the_per_statement_time(
     assert only["duration_ms"] == 4321
 
 
-async def test_sharing_twice_keeps_the_same_link(
+async def test_sharing_twice_keeps_the_same_link_and_emits_one_event(
     client: httpx.AsyncClient, invite: str
 ) -> None:
     await client.post(f"/political/api/start/{invite}")
@@ -202,6 +304,11 @@ async def test_sharing_twice_keeps_the_same_link(
     second = (await client.post(f"/political/api/share/{invite}")).json()["share_token"]
     # A second press must not invalidate the link somebody already has open.
     assert first == second
+
+    # And must not emit a second event: the bot would post a second message and only
+    # remember one of them, so stopping sharing would leave the other in the channel.
+    names = [name for name, _ in await outbox_events()]
+    assert names.count("SharingEnabled") == 1
 
 
 async def test_the_accept_is_idempotent_so_a_refresh_does_not_wipe_the_test(

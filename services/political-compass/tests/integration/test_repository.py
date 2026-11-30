@@ -23,11 +23,11 @@ pytestmark = pytest.mark.usefixtures("app_env")
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
 
-def make(edit_token: str = "tok-a", test_id: str = "t1") -> CompassTest:  # noqa: S107
+def make(edit_token: str = "tok-a", test_id: str = "t1", guild_id: str = "g1") -> CompassTest:  # noqa: S107
     return CompassTest.start(
         test_id=test_id,
         edit_token=edit_token,
-        guild_id="g1",
+        guild_id=guild_id,
         user_id="u1",
         channel_id="c1",
         consent_at=NOW,
@@ -106,9 +106,27 @@ async def test_delete_for_user_removes_every_row_that_member_made() -> None:
     repo = await repository()
     await repo.add(make("tok-a", "t1"), [])
     await repo.add(make("tok-b", "t2"), [])
-    removed = await repo.delete_for_user("g1", "u1")
+    removed = await repo.delete("g1", "u1")
     assert removed == 2
     assert await repo.by_edit_token("tok-a") is None
+
+
+async def test_delete_for_a_guild_removes_every_member_but_keeps_the_others() -> None:
+    repo = await repository()
+    await repo.add(make("tok-a", "t1"), [])
+    await repo.add(make("tok-b", "t2", guild_id="g2"), [])
+    # `onGuildRemove`: user_id is None, so the whole server goes.
+    removed = await repo.delete("g1", None)
+    assert removed == 1
+    assert await repo.by_edit_token("tok-b") is not None
+
+
+async def test_delete_refuses_to_empty_the_table_when_told_nothing() -> None:
+    repo = await repository()
+    await repo.add(make("tok-a", "t1"), [])
+    with pytest.raises(ValueError):
+        await repo.delete(None, None)
+    assert await repo.by_edit_token("tok-a") is not None
 
 
 async def test_a_claimed_token_still_round_trips_so_a_refresh_works() -> None:

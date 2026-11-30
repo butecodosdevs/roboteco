@@ -100,6 +100,7 @@ configMapGenerator:
     files:
       - services/political-compass/web/index.html
       - services/political-compass/web/index.js
+      - services/political-compass/web/i18n.js
       - services/political-compass/web/watch.html
       - services/political-compass/web/watch.js
       - services/political-compass/web/political.css

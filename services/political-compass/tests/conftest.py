@@ -1,7 +1,13 @@
-"""Shared fixtures: a real Postgres in a container, the real schema, the real app.
+"""Shared fixtures for the tests that need Postgres: the real container, the real
+schema, the real app.
 
 No SQLite. The service uses `JSONB` and `FOR UPDATE SKIP LOCKED`, so a test on SQLite
 would pass while production broke — which makes it a useless test.
+
+These fixtures live here and not in `tests/unit/conftest.py` because the unit tests do
+not use them: they import this directory's `conftest.py` either way, and a container
+that starts for a pure-arithmetic test is Docker on the critical path of a check that
+never touches it.
 """
 
 from __future__ import annotations
@@ -45,11 +51,14 @@ def schema(postgres: str) -> str:
     return postgres
 
 
-@pytest.fixture(autouse=True)
-def clean(schema: str) -> None:
+@pytest.fixture()
+def clean(schema: str) -> str:
     """Each test starts from empty tables. The schema is created once per session;
     the data is not shared, because an outbox assertion that counts rows would
-    otherwise see the previous test's events."""
+    otherwise see the previous test's events.
+
+    Opt-in, not `autouse`: see the module docstring.
+    """
     import asyncio
 
     from sqlalchemy import text
@@ -62,11 +71,12 @@ def clean(schema: str) -> None:
         await engine.dispose()
 
     asyncio.run(truncate())
+    return schema
 
 
 @pytest.fixture()
-def app_env(schema: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
-    monkeypatch.setenv("DATABASE_URL", schema)
+def app_env(clean: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    monkeypatch.setenv("DATABASE_URL", clean)
     monkeypatch.setenv("COMPASS_INVITE_SECRET", INVITE_SECRET)
     monkeypatch.setenv("COMPASS_PUBLIC_URL", "http://testserver/political")
     monkeypatch.delenv("BOT_WEBHOOK_URL", raising=False)
@@ -78,7 +88,7 @@ def app_env(schema: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     # Both cache at import time; each test gets a clean read of the environment.
     config_module.settings.cache_clear()
     session_module.sessions.cache_clear()
-    yield schema
+    yield clean
     config_module.settings.cache_clear()
     session_module.sessions.cache_clear()
 

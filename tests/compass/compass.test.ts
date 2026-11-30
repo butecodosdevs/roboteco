@@ -51,7 +51,7 @@ const sign = (body: string, timestamp = String(Math.floor(Date.now() / 1000))) =
 
 interface Posted {
   channelId: string;
-  payload: unknown;
+  payload: { content?: string; allowedMentions?: { parse?: string[] } };
 }
 
 const posted: Posted[] = [];
@@ -71,7 +71,7 @@ function fakeClient(): Client {
   client.channels.fetch = (async (channelId: string) => ({
     id: channelId,
     isSendable: () => true,
-    send: async (payload: unknown) => {
+    send: async (payload: Posted['payload']) => {
       posted.push({ channelId, payload });
       messageId += 1;
       return { id: `70000000000000${messageId}`, channelId };
@@ -89,19 +89,28 @@ const client = fakeClient();
 const port = 4403;
 const base = `http://127.0.0.1:${port}`;
 let server: ReturnType<typeof startHttpServer>;
-let eraseBody = '';
-let eraseHeaders: Record<string, string | string[] | undefined> = {};
+
+interface ServiceCall {
+  path: string;
+  body: string;
+  headers: Record<string, string | string[] | undefined>;
+}
+
+const serviceCalls: ServiceCall[] = [];
 let compass: ReturnType<typeof createServer>;
 
 before(async () => {
-  // The service's side of `/erase`, so the bot is exercised against real HTTP instead
-  // of a stubbed `fetch`.
+  // The service's side of `/erase` and `/reclaim`, so the bot is exercised against
+  // real HTTP instead of a stubbed `fetch`.
   compass = createServer((request, response) => {
     const chunks: Buffer[] = [];
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
-      eraseBody = Buffer.concat(chunks).toString('utf8');
-      eraseHeaders = request.headers;
+      serviceCalls.push({
+        path: request.url ?? '',
+        body: Buffer.concat(chunks).toString('utf8'),
+        headers: request.headers,
+      });
       response.writeHead(200).end('{"removed":1}');
     });
   });
@@ -192,9 +201,11 @@ test('SharingEnabled posts the watch link in the originating channel', async () 
 
   assert.equal(posted.length, 1);
   assert.equal(posted[0]?.channelId, ids.channelId);
-  const content = posted[0]?.payload as string;
+  const content = posted[0]?.payload.content ?? '';
   assert.ok(content.includes(`<@${ids.userId}>`), 'the poster is named');
   assert.ok(content.includes('watch.html?t=share-abc'), 'the spectator link is in the message');
+  // Published on the member's behalf: the mention is a label, not a ping.
+  assert.deepEqual(posted[0]?.payload.allowedMentions, { parse: [] });
 
   // Remembered so `SharingDisabled` — which carries only the test id — can delete it.
   assert.equal(await cache.get('compass:watch:t-live'), `${ids.channelId}:700000000000001`);
@@ -219,18 +230,107 @@ test('a second SharingDisabled is a no-op, not a second delete', async () => {
 });
 
 test('/privacy delete reaches the service, signed with the shared key', async () => {
+  serviceCalls.length = 0;
   await inject(CompassService).erase(undefined, ids.userId);
 
-  assert.equal(eraseBody, JSON.stringify({ guild_id: null, user_id: ids.userId }));
+  const [call] = serviceCalls;
+  assert.equal(call?.path, '/political/api/erase');
+  assert.equal(call?.body, JSON.stringify({ guild_id: null, user_id: ids.userId }));
   // No guild means every guild — and the signature is over the bytes the service reads.
-  const timestamp = String(eraseHeaders['x-compass-timestamp']);
-  const signature = String(eraseHeaders['x-compass-signature']);
+  const timestamp = String(call?.headers['x-compass-timestamp']);
+  const signature = String(call?.headers['x-compass-signature']);
   assert.equal(
     signature,
     createHmac('sha256', process.env.COMPASS_INVITE_SECRET ?? '')
-      .update(`${timestamp}.${eraseBody}`)
+      .update(`${timestamp}.${call?.body}`)
       .digest('hex'),
   );
+});
+
+test('/privacy delete reports a failed erase instead of saying it worked', async () => {
+  const failing = createServer((_request, response) => {
+    response.writeHead(500).end();
+  });
+  await new Promise<void>((resolve) => failing.listen(4404, '127.0.0.1', resolve));
+  const previous = process.env.COMPASS_URL;
+  process.env.COMPASS_URL = 'http://127.0.0.1:4404';
+  try {
+    // The service is a singleton and reads the URL once; a fresh one is what the
+    // next process would have.
+    const { CompassService: Fresh } = await import('@/modules/compass/compass.service');
+    const fresh = new Fresh();
+    await assert.rejects(fresh.erase(undefined, ids.userId), /500/);
+  } finally {
+    process.env.COMPASS_URL = previous;
+    await new Promise<void>((resolve) => failing.close(() => resolve()));
+  }
+});
+
+test('/compasso-politico releases the claim so a locked-out member gets back in', async () => {
+  serviceCalls.length = 0;
+  const replies: { content?: string }[] = [];
+  const interaction = {
+    inCachedGuild: () => true,
+    guildId: ids.guildId,
+    channelId: ids.channelId,
+    user: { id: ids.userId },
+    locale: 'pt-BR',
+    options: { getSubcommandGroup: () => null, getSubcommand: () => null },
+    reply: async (payload: { content?: string }) => replies.push(payload),
+  };
+  await new CommandHandler(CompassCommand).handle(interaction as never);
+
+  const reclaim = serviceCalls.find((call) => call.path === '/political/api/reclaim');
+  assert.ok(reclaim, 'the command tells the service who just asked');
+  assert.equal(reclaim.body, JSON.stringify({ edit_token: GOLDEN }));
+  // Signed, because an unsigned caller could unbind anybody's test.
+  const timestamp = String(reclaim.headers['x-compass-timestamp']);
+  assert.equal(
+    String(reclaim.headers['x-compass-signature']),
+    createHmac('sha256', process.env.COMPASS_INVITE_SECRET ?? '')
+      .update(`${timestamp}.${reclaim.body}`)
+      .digest('hex'),
+  );
+});
+
+test('a replayed SharingEnabled does not post the message twice', async () => {
+  const body = JSON.stringify({
+    event: 'SharingEnabled',
+    payload: {
+      test_id: 't-replay',
+      guild_id: ids.guildId,
+      channel_id: ids.channelId,
+      user_id: ids.userId,
+      share_token: 'share-replay',
+    },
+  });
+  const first = await fetch(`${base}/api/compass/webhook`, {
+    method: 'POST',
+    body,
+    headers: sign(body),
+  });
+  assert.equal(first.status, 204);
+  const after = posted.length;
+
+  // The outbox retries when it never saw the 204: same event, same payload.
+  const second = await fetch(`${base}/api/compass/webhook`, {
+    method: 'POST',
+    body,
+    headers: sign(body),
+  });
+  assert.equal(second.status, 204);
+  assert.equal(posted.length, after, 'the watch key already existed, so nothing was posted');
+});
+
+test('leaving a server erases that server tests in the service', async () => {
+  serviceCalls.length = 0;
+  await new CompassModule().onGuildRemove(ids.guildId);
+
+  const [call] = serviceCalls;
+  assert.equal(call?.path, '/political/api/erase');
+  // `user_id: null` is "every member of this guild", the counterpart of
+  // `onUserErase`'s "every guild of this member".
+  assert.equal(call?.body, JSON.stringify({ guild_id: ids.guildId, user_id: null }));
 });
 
 test('the verifier accepts what it signed and refuses a fiddled body', () => {

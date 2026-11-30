@@ -30,7 +30,7 @@ async def _claimed(repository: TestRepository, edit_token: str, cookie: str) -> 
 
     A token that does not exist is a `LookupError`; a token already claimed by
     another browser is the aggregate's `NotYourToken`. The HTTP layer turns the first
-    into 404 and the second into 410.
+    into 404 and the second into 403.
     """
     test = await repository.by_edit_token(edit_token)
     if test is None:
@@ -45,7 +45,9 @@ class AcceptNotice:
     nullable, so a member who does not accept has no row at all.
 
     Idempotent: the second call for the same `edit_token` returns the existing test
-    instead of starting over. A page refresh must not wipe a half-filled test.
+    instead of starting over, but only to the browser that already owns it. A page
+    refresh must not wipe a half-filled test, and the same refresh must not hand it
+    to somebody else.
     """
 
     repository: TestRepository
@@ -60,11 +62,12 @@ class AcceptNotice:
         cookie: str,
         now: datetime | None = None,
     ) -> CompassTest:
+        moment = now or datetime.now(UTC)
         existing = await self.repository.by_edit_token(edit_token)
         if existing is not None:
+            existing.claim(cookie, moment)
             return existing
 
-        moment = now or datetime.now(UTC)
         test = CompassTest.start(
             test_id=str(uuid.uuid4()),
             edit_token=edit_token,
@@ -75,7 +78,7 @@ class AcceptNotice:
             now=moment,
         )
         test.claim(cookie, moment)
-        await self.repository.add(
+        created = await self.repository.add(
             test,
             [
                 TestStarted(
@@ -87,7 +90,16 @@ class AcceptNotice:
                 )
             ],
         )
-        return test
+        if created:
+            return test
+
+        # A double click lost the race: the other request inserted the row first, so
+        # this call reads it back and claims it like any other reopen.
+        raced = await self.repository.by_edit_token(edit_token)
+        if raced is None:
+            raise LookupError(edit_token)
+        raced.claim(cookie, moment)
+        return raced
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,7 +135,7 @@ class EnableSharing:
         # invalidating a link somebody already has open.
         share_token = test.share_token or new_token()
         event = test.enable_sharing(share_token)
-        await self.repository.save(test, [event])
+        await self.repository.save(test, [] if event is None else [event])
         return test, share_token
 
 
@@ -140,12 +152,35 @@ class DisableSharing:
 
 @dataclass(frozen=True, slots=True)
 class DeleteTest:
-    """What `/privacy delete` reaches. Kills any share link by deleting the row."""
+    """What `/privacy delete` and `onGuildRemove` reach. Kills any share link by
+    deleting the row."""
 
     repository: TestRepository
 
-    async def __call__(self, *, guild_id: str | None, user_id: str) -> int:
-        return await self.repository.delete_for_user(guild_id, user_id)
+    async def __call__(self, *, guild_id: str | None, user_id: str | None) -> int:
+        return await self.repository.delete(guild_id, user_id)
+
+
+@dataclass(frozen=True, slots=True)
+class ReclaimTest:
+    """Unbinds the test from the browser that owns it, so the next Accept claims it
+    again.
+
+    The invite is deterministic and the cookie expires, so without this a member who
+    clears cookies, switches device or waits 30 days is locked out of their own test
+    for good. Only the bot calls this, from `/compasso-politico`, where Discord has
+    already proved who is asking.
+    """
+
+    repository: TestRepository
+
+    async def __call__(self, *, edit_token: str) -> bool:
+        test = await self.repository.by_edit_token(edit_token)
+        if test is None:
+            return False
+        test.release_claim()
+        await self.repository.save(test, [])
+        return True
 
 
 __all__: Final = [
@@ -154,5 +189,6 @@ __all__: Final = [
     "DeleteTest",
     "DisableSharing",
     "EnableSharing",
+    "ReclaimTest",
     "new_token",
 ]

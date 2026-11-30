@@ -23,8 +23,8 @@ COPY alembic.ini ./
 COPY alembic ./alembic
 COPY src ./src
 # No `web/`: the pages come from the `political-compass-web` ConfigMap, so an edit
-# to `web/political/` is an ArgoCD sync and not a rebuild. `COMPASS_WEB_DIR`
-# points at the mount.
+# to `services/political-compass/web/` is an ArgoCD sync, not a rebuild.
+# `COMPASS_WEB_DIR` points at the mount.
 RUN uv sync --frozen --no-dev
 
 # The same uid the bot runs as, so a shared PVC or a shared Postgres role cannot

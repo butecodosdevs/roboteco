@@ -7,29 +7,13 @@
  * showing a blank screen or a stale view.
  */
 
+import { watchTexts } from './i18n.js';
+
 const API = 'api';
 const POLL_MS = 2000;
 
-const T = {
-  title: 'Acompanhando ao vivo',
-  live: 'Ao vivo',
-  endedTitle: 'Compartilhamento encerrado',
-  ended: 'Quem estava fazendo o teste parou de compartilhar. Este link não mostra mais nada.',
-  goneTitle: 'Link inválido',
-  gone: 'Este link não existe. Ele pode ter sido desativado.',
-  loading: 'Carregando…',
-  current: 'Respondendo agora',
-  finished: 'Terminou',
-  answered: 'respondidas',
-  result: 'Resultado',
-  options: ['Concordo totalmente', 'Concordo', 'Discordo', 'Discordo totalmente'],
-  quadrants: {
-    auth_left: 'Autoritário de esquerda',
-    auth_right: 'Autoritário de direita',
-    lib_left: 'Libertário de esquerda',
-    lib_right: 'Libertário de direita',
-  },
-};
+// Both locales, from the same dictionary the member's page uses.
+const T = watchTexts();
 
 const token = new URLSearchParams(location.search).get('t') ?? '';
 const view = document.getElementById('view');
@@ -63,7 +47,7 @@ function render(view_) {
   const head = el(
     'div',
     { class: 'result-head' },
-    el('h1', { text: finished ? T.result : T.title, style: 'margin:0' }),
+    el('h1', { text: finished ? T.result : T.watchingTitle, style: 'margin:0' }),
     finished ? null : el('span', { class: 'live' }, el('span', { class: 'dot', 'aria-hidden': 'true' }), T.live),
   );
 
@@ -82,7 +66,7 @@ function render(view_) {
       },
       el('span', { style: `width:${view_.total ? Math.round((view_.answered / view_.total) * 100) : 0}%` }),
     ),
-    el('span', { text: `página ${view_.page} de ${view_.page_count}` }),
+    el('span', { text: `${T.pageOf} ${view_.page} ${T.of} ${view_.page_count}` }),
   );
 
   const card = el('section', { class: 'card' });

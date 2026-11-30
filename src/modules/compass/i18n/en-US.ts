@@ -7,4 +7,6 @@ export const compassEnUS = {
   linkNotice:
     '62 statements over 6 pages. A notice comes first, and nothing is stored until you accept.',
   unavailable: 'The political compass service is not reachable right now. Try again in a minute.',
+  watchShared: '{name} turned on live sharing for the political compass. Watch it here: {link}',
+  someone: 'Someone',
 } as const;

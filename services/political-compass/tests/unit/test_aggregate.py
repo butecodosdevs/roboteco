@@ -126,6 +126,20 @@ def test_enabling_sharing_creates_a_token_and_the_event() -> None:
     assert test.share_token == "share-1"
     assert event.channel_id == "c1"
     assert event.guild_id == "g1"
+    # Starting twice keeps the token and emits nothing: a second event would make the
+    # bot post a second message, and stopping would delete only one of them.
+    assert test.enable_sharing("share-1", NOW) is None
+    assert test.share_token == "share-1"
+
+
+def test_releasing_the_claim_lets_the_next_browser_in() -> None:
+    test = make()
+    test.claim("cookie-1", NOW)
+    with pytest.raises(NotYourToken):
+        test.claim("cookie-2", NOW)
+    test.release_claim()
+    test.claim("cookie-2", NOW)
+    assert test.claim_cookie == "cookie-2"
 
 
 def test_disabling_sharing_clears_the_token_once() -> None:

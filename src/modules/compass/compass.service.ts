@@ -56,11 +56,32 @@ export class CompassService {
   /** What `/privacy delete` reaches: the member's tests, and any link into them. */
   async erase(guildId: string | undefined, userId: string): Promise<void> {
     if (!this.url || !this.inviteSecret) return;
-    const body = JSON.stringify({ guild_id: guildId ?? null, user_id: userId });
-    // Signed with the invite secret: one shared key between these two processes is
-    // enough, and a second one is a second thing to rotate.
-    const { signature, timestamp } = sign(this.inviteSecret, body);
-    await fetch(`${this.url}/political/api/erase`, {
+    await this.post('/erase', { guild_id: guildId ?? null, user_id: userId });
+  }
+
+  /**
+   * `/compasso-politico` calls this before handing the link over: the invite never
+   * changes and the claim cookie expires, so without it a member who cleared cookies
+   * could never get back into their own test.
+   */
+  async reclaim(ids: { guildId: string; userId: string; channelId: string }): Promise<void> {
+    if (!this.url || !this.inviteSecret) return;
+    await this.post('/reclaim', {
+      edit_token: this.invite(this.inviteSecret, ids),
+    });
+  }
+
+  /** `onGuildRemove`: every test filed in a server the bot no longer belongs to. */
+  async eraseGuild(guildId: string): Promise<void> {
+    if (!this.url || !this.inviteSecret) return;
+    await this.post('/erase', { guild_id: guildId, user_id: null });
+  }
+
+  /** Signed with the invite secret: one shared key is enough, and less to rotate. */
+  private async post(path: '/erase' | '/reclaim', payload: Record<string, unknown>) {
+    const body = JSON.stringify(payload);
+    const { signature, timestamp } = sign(this.inviteSecret as string, body);
+    const response = await fetch(`${this.url}/political/api${path}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -69,7 +90,9 @@ export class CompassService {
       },
       body,
       signal: AbortSignal.timeout(5_000),
-    }).catch(() => undefined);
+    });
+    // Not swallowed: a delete that did not happen must not be reported as done.
+    if (!response.ok) throw new Error(`compass ${path} answered ${response.status}`);
   }
 }
 

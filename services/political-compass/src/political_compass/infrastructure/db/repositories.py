@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from political_compass.application.queries import watch_view_of
@@ -30,10 +31,22 @@ class SqlTestRepository:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def add(self, test: CompassTest, events: Sequence[DomainEvent] = ()) -> None:
+    async def add(self, test: CompassTest, events: Sequence[DomainEvent] = ()) -> bool:
+        """`False` when the row already exists, which is how a concurrent Accept
+        learns it lost the race instead of raising on the unique index."""
         async with self._sessions() as session, session.begin():
-            session.add(_row_of(test))
+            inserted = (
+                await session.execute(
+                    insert(CompassTestRow)
+                    .values(_values_of(test))
+                    .on_conflict_do_nothing(index_elements=[CompassTestRow.edit_token])
+                    .returning(CompassTestRow.id)
+                )
+            ).scalar_one_or_none()
+            if inserted is None:
+                return False
             _outbox(session, events)
+            return True
 
     async def by_edit_token(self, edit_token: str) -> CompassTest | None:
         async with self._sessions() as session:
@@ -51,10 +64,15 @@ class SqlTestRepository:
                 _apply(row, test)
             _outbox(session, events)
 
-    async def delete_for_user(self, guild_id: str | None, user_id: str) -> int:
-        """`guild_id=None` is `/privacy delete` without a server in mind: all of them."""
+    async def delete(self, guild_id: str | None, user_id: str | None) -> int:
+        """`user_id=None` is `onGuildRemove`: every member's rows in that server.
+        `guild_id=None` is `/privacy delete` without a server in mind: all of them."""
+        if guild_id is None and user_id is None:
+            raise ValueError("refusing to delete every row: give a guild or a user")
         async with self._sessions() as session, session.begin():
-            conditions = [CompassTestRow.user_id == user_id]
+            conditions = []
+            if user_id is not None:
+                conditions.append(CompassTestRow.user_id == user_id)
             if guild_id is not None:
                 conditions.append(CompassTestRow.guild_id == guild_id)
             result = await session.execute(delete(CompassTestRow).where(*conditions))
@@ -77,26 +95,30 @@ def _outbox(session: AsyncSession, events: Sequence[DomainEvent]) -> None:
         session.add(OutboxRow(event=event.name, payload=event.payload()))
 
 
+def _values_of(test: CompassTest) -> dict[str, Any]:
+    return {
+        "id": test.id,
+        "guild_id": test.guild_id,
+        "user_id": test.user_id,
+        "channel_id": test.channel_id,
+        "edit_token": test.edit_token,
+        "share_token": test.share_token,
+        "page": test.page,
+        "current_statement": test.current_statement,
+        "answers": {str(k): v for k, v in test.answers.items()},
+        "durations": {str(k): v for k, v in test.durations.items()},
+        "economic": test.economic,
+        "social": test.social,
+        "consent_at": test.consent_at,
+        "started_at": test.started_at,
+        "finished_at": test.finished_at,
+        "claimed_at": test.claimed_at,
+        "claim_cookie": test.claim_cookie,
+    }
+
+
 def _row_of(test: CompassTest) -> CompassTestRow:
-    return CompassTestRow(
-        id=test.id,
-        guild_id=test.guild_id,
-        user_id=test.user_id,
-        channel_id=test.channel_id,
-        edit_token=test.edit_token,
-        share_token=test.share_token,
-        page=test.page,
-        current_statement=test.current_statement,
-        answers={str(k): v for k, v in test.answers.items()},
-        durations={str(k): v for k, v in test.durations.items()},
-        economic=test.economic,
-        social=test.social,
-        consent_at=test.consent_at,
-        started_at=test.started_at,
-        finished_at=test.finished_at,
-        claimed_at=test.claimed_at,
-        claim_cookie=test.claim_cookie,
-    )
+    return CompassTestRow(**_values_of(test))
 
 
 def _apply(row: CompassTestRow, test: CompassTest) -> None:

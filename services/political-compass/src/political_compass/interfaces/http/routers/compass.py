@@ -4,8 +4,7 @@ The page calls `GET /api/own/{edit_token}` first: a 404 means "no test yet, show
 notice". Nothing is written until `POST /api/start/{edit_token}`, which is where the
 consent lives and where the row is born.
 
-Errors travel as codes the page translates: `not_found`, `not_your_token`,
-`invite_expired`, `finished`.
+Errors travel as codes the page translates: `not_found`, `not_your_token`, `finished`.
 """
 
 from __future__ import annotations
@@ -22,6 +21,8 @@ from political_compass.application.commands import (
     DeleteTest,
     DisableSharing,
     EnableSharing,
+    ReclaimTest,
+    new_token,
 )
 from political_compass.application.queries import GetOwnTest, GetWatchView, own_view
 from political_compass.domain.statements import PAGE_COUNT, STATEMENTS
@@ -55,6 +56,15 @@ Repo = Annotated[SqlTestRepository, Depends(repository)]
 
 def _claim(request: Request) -> str:
     return request.cookies.get(CLAIM_COOKIE, "")
+
+
+def _is_bot(request: Request, body: bytes) -> bool:
+    return verify_signature(
+        request.app.state.invite_secret,
+        request.headers.get(TIMESTAMP_HEADER),
+        body,
+        request.headers.get(SIGNATURE_HEADER),
+    )
 
 
 def _set_claim(response: Response, cookie: str, request: Request) -> None:
@@ -101,7 +111,9 @@ async def own(edit_token: str, request: Request, repo: Repo) -> dict[str, object
     except LookupError as error:
         raise HTTPException(404, "not_found") from error
     except NotYourToken as error:
-        raise HTTPException(410, "not_your_token") from error
+        # 403, not 410: the test still exists, this browser just is not the one that
+        # owns it. 410 would say it is gone for good and the member cannot come back.
+        raise HTTPException(403, "not_your_token") from error
 
 
 @router.post("/start/{edit_token}")
@@ -110,18 +122,20 @@ async def start(
 ) -> dict[str, object]:
     guild_id, user_id, channel_id = _invite(edit_token, request)
 
-    # The claim is the invite's own signature truncated: stable across refreshes,
-    # unguessable to anyone who does not have the link, and not a second secret to
-    # store. An existing cookie wins, so a member who opened the link twice keeps
-    # the claim the first Accept made.
-    cookie = _claim(request) or edit_token[:32]
-    test: CompassTest = await AcceptNotice(repo)(
-        edit_token=edit_token,
-        guild_id=guild_id,
-        user_id=user_id,
-        channel_id=channel_id,
-        cookie=cookie,
-    )
+    # A random claim, generated once and then carried in the cookie. Never derived
+    # from the token or the ids: both are in the URL, so either would let a second
+    # browser compute the claim and answer on someone else's test.
+    cookie = _claim(request) or new_token()
+    try:
+        test: CompassTest = await AcceptNotice(repo)(
+            edit_token=edit_token,
+            guild_id=guild_id,
+            user_id=user_id,
+            channel_id=channel_id,
+            cookie=cookie,
+        )
+    except NotYourToken as error:
+        raise HTTPException(403, "not_your_token") from error
     _set_claim(response, cookie, request)
     metrics.tests_started.labels(guild_id=guild_id).inc()
     logger.info("test_accepted", test_id=test.id, guild_id=guild_id, user_id=user_id)
@@ -143,7 +157,7 @@ async def answer(
     except LookupError as error:
         raise HTTPException(404, "not_found") from error
     except NotYourToken as error:
-        raise HTTPException(410, "not_your_token") from error
+        raise HTTPException(403, "not_your_token") from error
     except TestFinishedError as error:
         raise HTTPException(409, "finished") from error
 
@@ -163,7 +177,7 @@ async def share(edit_token: str, request: Request, repo: Repo) -> dict[str, obje
     except LookupError as error:
         raise HTTPException(404, "not_found") from error
     except NotYourToken as error:
-        raise HTTPException(410, "not_your_token") from error
+        raise HTTPException(403, "not_your_token") from error
 
     metrics.shares_enabled.inc()
     return {
@@ -179,7 +193,7 @@ async def unshare(edit_token: str, request: Request, repo: Repo) -> dict[str, ob
     except LookupError as error:
         raise HTTPException(404, "not_found") from error
     except NotYourToken as error:
-        raise HTTPException(410, "not_your_token") from error
+        raise HTTPException(403, "not_your_token") from error
     return {"sharing": False}
 
 
@@ -197,6 +211,28 @@ async def watch(share_token: str, repo: Repo) -> dict[str, object]:
     return view
 
 
+@router.post("/reclaim")
+async def reclaim(request: Request, repo: Repo) -> dict[str, object]:
+    """What `/compasso-politico` reaches before handing the link over again.
+
+    The invite never changes and the claim cookie expires, so without this a member
+    locked out of their own test stays locked out. Signed by the bot for the same
+    reason as `/erase`: only the bot can say "this member really is this member".
+    """
+    body = await request.body()
+    if not _is_bot(request, body):
+        raise HTTPException(401, "bad_signature")
+
+    try:
+        edit_token = str(json.loads(body)["edit_token"])
+    except (ValueError, KeyError, TypeError) as error:
+        raise HTTPException(400, "invalid_body") from error
+
+    released = await ReclaimTest(repo)(edit_token=edit_token)
+    logger.info("test_reclaimed", released=released)
+    return {"released": released}
+
+
 @router.post("/erase")
 async def erase(request: Request, repo: Repo) -> dict[str, object]:
     """What the bot's `onUserErase` reaches. Signed by the bot, because this deletes
@@ -206,21 +242,19 @@ async def erase(request: Request, repo: Repo) -> dict[str, object]:
     parsed JSON would break the check the bot just performed on its side.
     """
     body = await request.body()
-    if not verify_signature(
-        request.app.state.invite_secret,
-        request.headers.get(TIMESTAMP_HEADER),
-        body,
-        request.headers.get(SIGNATURE_HEADER),
-    ):
+    if not _is_bot(request, body):
         raise HTTPException(401, "bad_signature")
 
     try:
         payload = json.loads(body)
-        user_id = str(payload["user_id"])
+        raw_user = payload.get("user_id")
+        user_id = None if raw_user in (None, "") else str(raw_user)
     except (ValueError, KeyError, TypeError) as error:
         raise HTTPException(400, "invalid_body") from error
     guild = payload.get("guild_id")
     guild_id = None if guild in (None, "") else str(guild)
+    if guild_id is None and user_id is None:
+        raise HTTPException(400, "invalid_body")
 
     removed = await DeleteTest(repo)(guild_id=guild_id, user_id=user_id)
     logger.info("tests_erased", user_id=user_id, guild_id=guild_id, removed=removed)

@@ -20,7 +20,10 @@ from political_compass.domain.test import CompassTest
 class TestRepository(Protocol):
     """Persistence for the aggregate. One aggregate per call, no partial loads."""
 
-    async def add(self, test: CompassTest, events: Sequence[DomainEvent]) -> None: ...
+    async def add(self, test: CompassTest, events: Sequence[DomainEvent]) -> bool:
+        """`False` when the row already exists, so a concurrent Accept can read the
+        winner back instead of raising on the unique index."""
+        ...
 
     async def by_edit_token(self, edit_token: str) -> CompassTest | None: ...
 
@@ -28,8 +31,10 @@ class TestRepository(Protocol):
         """Persists the current state and appends the events to the outbox."""
         ...
 
-    async def delete_for_user(self, guild_id: str | None, user_id: str) -> int:
-        """Every test this member made, in one guild or in all of them (`None`)."""
+    async def delete(self, guild_id: str | None, user_id: str | None) -> int:
+        """Every matching test. `user_id=None` is a whole server (`onGuildRemove`);
+        `guild_id=None` is one member everywhere (`/privacy delete`). `None` for both
+        is refused, because it would empty the table."""
         ...
 
 

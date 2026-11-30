@@ -154,10 +154,8 @@ jobs:
 
   # The political compass service has no job here on purpose. Two checks exist for
   # this repository and only two: `test` (this file, the bot) and `fe-test`
-  # (`fe-ci.yml`, the panel's front). A per-service suite would be a third check
-  # to keep green for every service added later, and the ruleset does not require
-  # it — the cost is real and the signal is a red mark nobody has to act on.
+  # (`fe-ci.yml`, the panel's front). A per-service suite would be a third check to
+  # keep green for every service added later, and the ruleset does not require it.
   #
-  # Its tests still live in `services/political-compass/tests/` and run with
-  # `uv run pytest` from that directory. If a service ever needs to gate merges,
-  # add it as a required check then, not preemptively.
+  # Its tests run locally only, from that directory: `uv run pytest`. They are not
+  # part of any PR check, so a Python change is verified by hand before it is pushed.

@@ -18,8 +18,6 @@ import hashlib
 import hmac
 from dataclasses import dataclass
 
-MAX_AGE_SECONDS = 90 * 24 * 60 * 60
-
 
 class BadInvite(Exception):
     """Malformed, unsigned, or signed with another key."""
