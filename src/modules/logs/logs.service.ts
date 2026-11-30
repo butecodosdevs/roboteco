@@ -17,7 +17,9 @@ import {
   OverwriteType,
   type PartialGuildMember,
   type PartialMessage,
+  PermissionFlagsBits,
   type PermissionOverwrites,
+  type PermissionsBitField,
   type PermissionsString,
   type ReadonlyCollection,
   type Role,
@@ -158,6 +160,18 @@ const inlinePermissions = 5;
 const permissionName = (tr: Tr, flag: PermissionsString) =>
   tr(`logs.permissions.${flag}` as MessageKey);
 
+// A renamed permission keeps its old name as an alias for the same bit, and toArray() returns both
+// (ManageEmojisAndStickers and ManageGuildExpressions). The later name in PermissionFlagsBits is the
+// current one, and the Map keeps the last value set for a key.
+const currentName = new Map(
+  Object.entries(PermissionFlagsBits).map(([flag, bit]) => [bit, flag as PermissionsString]),
+);
+
+/** The permissions set in `bits`, one name per bit. */
+const flagsOf = (bits: Readonly<PermissionsBitField>): PermissionsString[] => [
+  ...new Set(bits.toArray().map((flag) => currentName.get(PermissionFlagsBits[flag]) ?? flag)),
+];
+
 /** Where an event happened; threads are ignored with their parent channel. */
 interface Source {
   channelId: string;
@@ -207,10 +221,10 @@ function overwriteChanges(
     const a = old.get(id);
     const b = now.get(id);
     const flags = new Set<PermissionsString>([
-      ...(a?.allow.toArray() ?? []),
-      ...(a?.deny.toArray() ?? []),
-      ...(b?.allow.toArray() ?? []),
-      ...(b?.deny.toArray() ?? []),
+      ...(a ? flagsOf(a.allow) : []),
+      ...(a ? flagsOf(a.deny) : []),
+      ...(b ? flagsOf(b.allow) : []),
+      ...(b ? flagsOf(b.deny) : []),
     ]);
     const moved: Record<PermissionState, string[]> = { allow: [], deny: [], default: [] };
     for (const flag of flags) {
@@ -846,7 +860,7 @@ export class LogsService {
   async roleDeleted(role: Role): Promise<void> {
     await this.post(role.guild, 'roleDelete', undefined, async (tr) => {
       const actor = await this.audit.find(role.guild, [AuditLogEvent.RoleDelete], role.id);
-      const permissions = role.permissions.toArray().map((flag) => permissionName(tr, flag));
+      const permissions = flagsOf(role.permissions).map((flag) => permissionName(tr, flag));
       const name = `@${escapeMarkdown(role.name)}`;
       const many = permissions.length > inlinePermissions;
       return {
@@ -885,12 +899,10 @@ export class LogsService {
         change('logs.log.changeMentionable', yesNo(before.mentionable), yesNo(after.mentionable)),
       );
     }
-    const added = after.permissions
-      .toArray()
+    const added = flagsOf(after.permissions)
       .filter((p) => !before.permissions.has(p))
       .map((flag) => permissionName(tr, flag));
-    const removed = before.permissions
-      .toArray()
+    const removed = flagsOf(before.permissions)
       .filter((p) => !after.permissions.has(p))
       .map((flag) => permissionName(tr, flag));
     const many = added.length + removed.length > inlinePermissions;

@@ -331,3 +331,36 @@ test("erasing a member's data drops the details that name them, and only those",
   await new LogsModule().onUserErase('900000000000000001');
   assert.equal((await rows(other.id)).length, 0, '/privacy delete reaches every server');
 });
+
+test('Manage Expressions, which discord.js names twice, is listed and counted once', async () => {
+  const { guild, posts } = await guildIn();
+  const P = PermissionFlagsBits;
+  await service.channelUpdated(
+    channel(guild, {}, [overwrite('r1', [])]),
+    channel(guild, {}, [overwrite('r1', [P.ManageGuildExpressions])]),
+  );
+  const { text, buttons } = read(posts[0]);
+  assert.ok(
+    text.includes(t('en-US', 'logs.log.changeOverwrites', { count: 1, targets: '<@&r1>' })),
+    'one change',
+  );
+  const details = read((await press(guild, buttons[0] as string)).payload).text;
+  const name = t('en-US', 'logs.permissions.ManageGuildExpressions');
+  assert.equal(details.split(name).length - 1, 1, 'named once in the details');
+
+  const base = {
+    guild,
+    id: 'r2',
+    name: 'Mods',
+    color: 0,
+    hoist: false,
+    mentionable: false,
+    toString: () => '<@&r2>',
+  };
+  await service.roleUpdated(
+    { ...base, permissions: new PermissionsBitField([]) } as any,
+    { ...base, permissions: new PermissionsBitField([P.ManageGuildExpressions]) } as any,
+  );
+  const line = read(posts[1]).text;
+  assert.equal(line.split(name).length - 1, 1, 'named once in the role line');
+});
