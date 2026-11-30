@@ -11,7 +11,7 @@ import {
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import '@/app.module';
 import { closeCache } from '@/cache';
-import { inject } from '@/core';
+import { customId, inject } from '@/core';
 import { closeDb, db, schema, updateGuildSettings } from '@/db';
 import { t } from '@/i18n';
 import { LogDetailsButton } from '@/modules/logs/components/log-details.button';
@@ -48,6 +48,21 @@ function read(payload: any): { text: string; buttons: string[] } {
     walk(typeof component.toJSON === 'function' ? component.toJSON() : component);
   }
   return { text: text.join('\n'), buttons };
+}
+
+/** Discord's per-message limits count every component, nested ones included, and all text. */
+function size(payload: any): { components: number; characters: number } {
+  let components = 0;
+  let characters = 0;
+  const walk = (node: any) => {
+    components++;
+    if (node.type === ComponentType.TextDisplay) characters += node.content.length;
+    for (const child of node.components ?? []) walk(child);
+  };
+  for (const component of payload.components ?? []) {
+    walk(typeof component.toJSON === 'function' ? component.toJSON() : component);
+  }
+  return { components, characters };
 }
 
 async function guildIn(locale = 'en-US') {
@@ -111,6 +126,17 @@ async function press(guild: any, customId: string, canViewAuditLog = true, local
     args,
   );
   return replies[0];
+}
+
+/** Presses the details button, then Next until the last page, and returns every page shown. */
+async function allPages(guild: any, customId: string): Promise<any[]> {
+  const pages = [(await press(guild, customId)).payload];
+  for (let index = 1; index < 50; index++) {
+    const next = `${customId}:${index}`;
+    if (!read(pages[pages.length - 1]).buttons.includes(next)) break;
+    pages.push((await press(guild, next)).payload);
+  }
+  return pages;
 }
 
 test('moving a channel into a category it syncs with logs one line, the diff behind the button', async () => {
@@ -330,6 +356,31 @@ test("erasing a member's data drops the details that name them, and only those",
 
   await new LogsModule().onUserErase('900000000000000001');
   assert.equal((await rows(other.id)).length, 0, '/privacy delete reaches every server');
+});
+
+test('a very long title and a line longer than a page still render pages under 4000 characters', async () => {
+  const { guild } = await guildIn();
+  const title = 'word '.repeat(780);
+  const sections = [
+    { heading: '<@&r1>', lines: ['short line', `start ${'x'.repeat(5000)}`, 'after'] },
+    { heading: '<@&r2>', lines: Array.from({ length: 40 }, (_, i) => `${i} ${'y'.repeat(120)}`) },
+  ];
+  const stored = await inject(LogDetailsService).store(guild.id, title, sections);
+  // A row written before titles were capped.
+  const [legacy] = await db
+    .insert(schema.logDetails)
+    .values({ guildId: guild.id, title, sections })
+    .returning({ id: schema.logDetails.id });
+  for (const id of [stored, legacy?.id as number]) {
+    const pages = await allPages(guild, customId(LogDetailsButton, id));
+    assert.ok(pages.length > 1);
+    for (const page of pages) {
+      assert.ok(size(page).characters <= 4000, `${size(page).characters} characters`);
+    }
+    const text = pages.map((page) => read(page).text).join('\n');
+    assert.ok(text.includes('start x'), 'the long line is cut, not dropped');
+    assert.ok(text.includes('after') && text.includes('39 y'), 'nothing after it is lost');
+  }
 });
 
 test('Manage Expressions, which discord.js names twice, is listed and counted once', async () => {

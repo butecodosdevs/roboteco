@@ -10,12 +10,19 @@ import {
 } from 'discord.js';
 import { Button, customId, type GuildButtonInteraction, inject } from '@/core';
 import { translator } from '@/i18n';
-import { type DetailSection, type LogDetails, LogDetailsService } from '../log-details.service';
+import {
+  clip,
+  type DetailSection,
+  type LogDetails,
+  LogDetailsService,
+  maxTitleLength,
+} from '../log-details.service';
 
 // One Components V2 message holds 40 components and 4000 characters of text. A page spends 6
 // components on the container, header, page line, button row and its two buttons, and 2 per section.
 const maxSections = 17;
 const maxCharacters = 3800;
+const maxHeadingLength = 200;
 
 const sectionText = (section: DetailSection) =>
   `**${section.heading}**\n${section.lines.join('\n')}`;
@@ -25,12 +32,15 @@ const sectionText = (section: DetailSection) =>
  * page continues on the next one under the same heading, so every line lands on some page.
  */
 export function paginate(title: string, sections: DetailSection[]): DetailSection[][] {
-  const budget = maxCharacters - title.length;
+  const budget = maxCharacters - clip(title, maxTitleLength).length;
   const pages: DetailSection[][] = [[]];
   let used = 0;
-  for (const section of sections) {
+  for (const { heading: long, lines } of sections) {
+    const section = { heading: clip(long, maxHeadingLength), lines };
+    // A line that fills a page on its own is cut, or it would overflow whichever page it lands on.
+    const maxLine = budget - (section.heading.length + 6) - 1;
     let piece: DetailSection | null = null;
-    for (const line of section.lines) {
+    for (const line of section.lines.map((l) => clip(l, maxLine))) {
       const page = pages[pages.length - 1] as DetailSection[];
       const opening = piece ? 0 : section.heading.length + 6;
       const full =
@@ -57,7 +67,7 @@ export function renderDetailsPage(locale: string, details: LogDetails, index: nu
   const pages = paginate(details.title, details.sections);
   const page = Math.min(Math.max(index, 0), pages.length - 1);
   const container = new ContainerBuilder().addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(details.title),
+    new TextDisplayBuilder().setContent(clip(details.title, maxTitleLength)),
   );
   for (const section of pages[page] ?? []) {
     container

@@ -16,6 +16,20 @@ export interface LogDetails {
 
 export const detailsRetentionDays = 30;
 
+/** Longest title kept, so a details page always has room for the changes themselves. */
+export const maxTitleLength = 1000;
+
+/**
+ * Cuts `text` to `max` characters, at a space when one is near the end, so a mention is never left
+ * half written.
+ */
+export function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const space = cut.search(/\s\S{0,40}$/);
+  return `${space > 0 ? cut.slice(0, space) : cut}…`;
+}
+
 const table = schema.logDetails;
 
 @Injectable()
@@ -23,7 +37,7 @@ export class LogDetailsService {
   async store(guildId: string, title: string, sections: DetailSection[]): Promise<number> {
     const [row] = await db
       .insert(table)
-      .values({ guildId, title, sections })
+      .values({ guildId, title: clip(title, maxTitleLength), sections })
       .returning({ id: table.id });
     if (!row) throw new Error('log_details insert returned nothing');
     return row.id;
