@@ -61,7 +61,7 @@ Liveness must not touch the database: a slow query would restart a process that 
 
 ### Rotating a secret
 
-`COMPASS_INVITE_SECRET` is in two processes and is used for two things: minting invites and signing `/erase`. Rotating it invalidates every invite in flight — members with an open page get `invite_expired` and re-run the command, which mints a fresh link — and it does *not* invalidate a share token, because those are random and stored.
+`COMPASS_INVITE_SECRET` is in two processes and is used for two things: minting invites and signing the bot's two routes (`/erase`, `/reclaim`). Rotating it invalidates every invite in flight — an old link fails verification and the page gets the same `not_found` a link that never existed gets, so the member re-runs the command, which mints a link under the new key. Before that, `/reclaim` is also a 401, so a locked-out member has to wait for the roll. It does *not* invalidate a share token, because those are random and stored.
 
 Roll it in the `Secret`, then restart both: `kubectl -n roboteco rollout restart deploy/roboteco deploy/political-compass`. Restart them together; between the two restarts one side mints what the other rejects.
 
