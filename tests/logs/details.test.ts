@@ -496,3 +496,27 @@ test('every details page fits one message: 40 components and 4000 characters', a
   const text = pages.map((page) => read(page).text).join('\n');
   for (const role of roles) assert.ok(text.includes(`<@&${role}>`), `${role} is on a page`);
 });
+
+test('a role that only gained permissions does not mention zero removed', async () => {
+  for (const locale of ['en-US', 'pt-BR']) {
+    const { guild, posts } = await guildIn(locale);
+    const P = PermissionFlagsBits;
+    const gained = [P.KickMembers, P.BanMembers, P.ManageChannels, P.ManageRoles, P.ManageMessages];
+    const base = {
+      guild,
+      id: 'r1',
+      name: 'Staff',
+      color: 0,
+      hoist: false,
+      mentionable: false,
+      toString: () => '<@&r1>',
+    };
+    await service.roleUpdated(
+      { ...base, permissions: new PermissionsBitField([]) } as any,
+      { ...base, permissions: new PermissionsBitField([...gained, P.SendMessages]) } as any,
+    );
+    const { text } = read(posts[0]);
+    assert.ok(text.includes(t(locale, 'logs.log.permissionsAddedCount', { count: 6 })), locale);
+    assert.doesNotMatch(text, /\b0\b/, `${locale}: no zero count`);
+  }
+});

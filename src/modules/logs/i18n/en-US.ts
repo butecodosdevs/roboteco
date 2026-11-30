@@ -1,3 +1,5 @@
+import type { PermissionsString } from 'discord.js';
+
 export const logsEnUS = {
   server: { name: 'server', description: 'Set the server event log channel (empty disables it)' },
   toggle: { name: 'toggle', description: 'Enable or disable logging an event type' },
@@ -78,7 +80,7 @@ export const logsEnUS = {
     EmbedLinks: 'Embed Links',
     AttachFiles: 'Attach Files',
     ReadMessageHistory: 'Read Message History',
-    MentionEveryone: 'Mention @everyone, @here and All Roles',
+    MentionEveryone: 'Mention @everyone, @here, and All Roles',
     UseExternalEmojis: 'Use External Emoji',
     ViewGuildInsights: 'View Server Insights',
     Connect: 'Connect',
@@ -114,7 +116,7 @@ export const logsEnUS = {
     UseExternalApps: 'Use External Apps',
     PinMessages: 'Pin Messages',
     BypassSlowmode: 'Bypass Slowmode',
-  },
+  } satisfies Record<PermissionsString, string>,
   log: {
     viaBot: '{moderator} (through roboteco)',
     withReason: '{text}, reason: {reason}',
@@ -199,6 +201,8 @@ export const logsEnUS = {
     permissionsAdded: 'added {permissions}',
     permissionsRemoved: 'removed {permissions}',
     permissionsCount: '{added} permission(s) added and {removed} removed',
+    permissionsAddedCount: '{count} permission(s) added',
+    permissionsRemovedCount: '{count} permission(s) removed',
     hadPermissionsCount: 'it had {count} permissions',
     addedList: '✅ added: {permissions}',
     removedList: '❌ removed: {permissions}',

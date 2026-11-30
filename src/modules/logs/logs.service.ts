@@ -919,7 +919,11 @@ export class LogsService {
     const many = added.length + removed.length > inlinePermissions;
     if (many) {
       changes.push(
-        tr('logs.log.permissionsCount', { added: added.length, removed: removed.length }),
+        removed.length === 0
+          ? tr('logs.log.permissionsAddedCount', { count: added.length })
+          : added.length === 0
+            ? tr('logs.log.permissionsRemovedCount', { count: removed.length })
+            : tr('logs.log.permissionsCount', { added: added.length, removed: removed.length }),
       );
     } else {
       if (added.length > 0) {

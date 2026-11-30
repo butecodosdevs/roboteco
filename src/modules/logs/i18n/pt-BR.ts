@@ -1,3 +1,5 @@
+import type { PermissionsString } from 'discord.js';
+
 export const logsPtBR = {
   server: {
     name: 'servidor',
@@ -118,7 +120,7 @@ export const logsPtBR = {
     UseExternalApps: 'Usar aplicativos externos',
     PinMessages: 'Fixar mensagens',
     BypassSlowmode: 'Ignorar o modo lento',
-  },
+  } satisfies Record<PermissionsString, string>,
   log: {
     viaBot: '{moderator} (pelo roboteco)',
     withReason: '{text}, motivo: {reason}',
@@ -203,6 +205,8 @@ export const logsPtBR = {
     permissionsAdded: 'adicionou {permissions}',
     permissionsRemoved: 'removeu {permissions}',
     permissionsCount: '{added} permissão(ões) adicionada(s) e {removed} removida(s)',
+    permissionsAddedCount: '{count} permissão(ões) adicionada(s)',
+    permissionsRemovedCount: '{count} permissão(ões) removida(s)',
     hadPermissionsCount: 'tinha {count} permissões',
     addedList: '✅ adicionadas: {permissions}',
     removedList: '❌ removidas: {permissions}',
