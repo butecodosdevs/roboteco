@@ -3,6 +3,11 @@
 The source is the politicalcompass.org set, taken from
 `Yannael/ai-political-bias`, which is the only copy carrying the two columns this
 feature needs: the axis and the weight. `scoring.py` explains the formula.
+
+Provenance is not a licence: that repository ships no `LICENSE` file, and its
+README attributes the 62 questions to politicalcompass.org. Replacing this file
+with our own statements and our own weights is the open product decision; nothing
+outside it assumes these particular texts.
 """
 
 from __future__ import annotations
