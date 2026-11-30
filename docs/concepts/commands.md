@@ -39,21 +39,30 @@ A failed publish is not recorded, so the next boot tries again.
 
 The hash only knows what this code published. If the list in Discord was changed some other way (rolling back to a release older than this feature, deleting commands in the Developer Portal), run `pnpm deploy-commands` once: it always publishes, and records the hash.
 
-## Embeds
+## Cards
 
-Every embed the bot sends is ghost-themed: no `setColor`, so Discord draws no colored strip and the embed blends into the channel. The bot looks the same from one feature to the next.
+Anything the bot shows in a box is a **card**: a Components V2 container with no accent color, so Discord draws no colored strip and every card looks the same. Build them with `cardMessage` and `cardEdit` from `@/lib/card`; `pnpm lint` rejects `EmbedBuilder`, `setAccentColor` and an `accent_color` key.
 
-When an embed has states (a case type, a suggestion's status, a giveaway that ended), say the state in the text: a word, with an emoji next to it if it helps people scan. Never rely on the color alone.
+A `Card` has an `author` line (with `authorIcon`), a `title` (a link when `url` is set), a `description`, `fields` (each shown as **name**: value), a `thumbnail`, an `image`, a `footer` (small text, with `timestamp` as a Discord timestamp) and `rows` of buttons or selects, which sit inside the card.
 
 ```ts
-const embed = new EmbedBuilder()
-  .setAuthor({ name: author.tag, iconURL: author.displayAvatarURL() })
-  .setDescription(suggestion.content)
+const card: Card = {
+  author: author.tag,
+  authorIcon: author.displayAvatarURL(),
+  description: suggestion.content,
   // "Suggestion #3: ✅ Approved"
-  .setFooter({ text: tr('suggestions.embed.footer', { id, status: `✅ ${tr('suggestions.status.approved')}` }) });
+  footer: tr('suggestions.embed.footer', { id, status: `✅ ${tr('suggestions.status.approved')}` }),
+  rows: [voteButtons],
+};
+await channel.send({ ...cardMessage(card), allowedMentions: { parse: [] } });
+await interaction.reply(cardMessage(card, { ephemeral: true }));
+await message.edit({ ...cardEdit(card), allowedMentions: { parse: [] } });
 ```
 
-`pnpm lint` rejects `.setColor(...)`, and a `color` key (`color: x`, `{ color }`, `'color': x`) written into `new EmbedBuilder({ ... })` or `EmbedBuilder.from({ ... })` (the rule is in `biome-plugins/structure.grit`). It reads the code as written, so data built elsewhere and passed in as a variable is not checked. A `setColor` that is not on an embed (a role's, say) needs a `biome-ignore` with the reason.
+- **Sending or editing.** `cardMessage` is for `send`, `reply` and `followUp`. `cardEdit` is for `edit`, `update` and `editReply`. Discord lets an edit turn a classic message into Components V2, never back, and only when the same edit clears `content` and `embeds`, which `cardEdit` does. Messages posted before this change convert the next time the bot edits them.
+- **No `content` beside a card.** A Components V2 message rejects `content`, so text that used to sit next to an embed goes into the card, or in `cardMessage(cards, { text })` above it.
+- **States.** When a card has states (a case type, a suggestion's status, a giveaway that ended), say the state in the text: a word, with an emoji next to it if it helps people scan.
+- **Limits.** Discord allows 40 components and 4000 characters of text per message. `cardMessage` cuts the longest text until it fits, and throws a `CardError` (`too_large`) when there are too many components.
 
 ## Cooldowns
 

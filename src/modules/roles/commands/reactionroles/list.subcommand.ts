@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { type GuildInteraction, inject, Subcommand } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { ReactionRolesService } from '../../reaction-roles.service';
 
 @Subcommand(localize(new SlashCommandSubcommandBuilder(), 'roles.reaction.list'))
@@ -26,9 +27,10 @@ export class ListSubcommand {
       );
       return `${url}\n${pairs.join(', ')}`;
     });
-    const embed = new EmbedBuilder()
-      .setTitle(tr('roles.reaction.replies.listTitle'))
-      .setDescription(lines.join('\n\n').slice(0, 4096));
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    const card: Card = {
+      title: tr('roles.reaction.replies.listTitle'),
+      description: lines.join('\n\n').slice(0, 4096),
+    };
+    return interaction.reply(cardMessage(card, { ephemeral: true }));
   }
 }

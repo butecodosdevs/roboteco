@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { Command, type GuildInteraction, inject } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { CasesService } from '../../cases.service';
 
 const shownCases = 10;
@@ -30,10 +31,11 @@ export class HistoryCommand {
       const reason = entry.reason ?? tr('moderation.log.noReason');
       return `**#${entry.number}** ${tr(`moderation.actions.${entry.action}`)}, ${when}: ${reason}`;
     });
-    const embed = new EmbedBuilder()
-      .setTitle(tr('moderation.log.historyTitle', { user: user.tag }))
-      .setDescription(lines.join('\n'))
-      .setFooter({ text: tr('moderation.log.historyFooter', { shown: cases.length, total }) });
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    const card: Card = {
+      title: tr('moderation.log.historyTitle', { user: user.tag }),
+      description: lines.join('\n'),
+      footer: tr('moderation.log.historyFooter', { shown: cases.length, total }),
+    };
+    return interaction.reply(cardMessage(card, { ephemeral: true }));
   }
 }

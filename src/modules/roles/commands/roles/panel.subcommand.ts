@@ -2,6 +2,7 @@ import { ChannelType, MessageFlags, SlashCommandSubcommandBuilder } from 'discor
 import { type GuildInteraction, inject, Subcommand } from '@/core';
 import { getGuildSettings, updateGuildSettings } from '@/db';
 import { localize, translator } from '@/i18n';
+import { cardMessage } from '@/lib/card';
 import { renderPicker } from '../../components/roles.select';
 import { RolesService } from '../../roles.service';
 
@@ -23,7 +24,9 @@ export class PanelSubcommand {
     const roles = await this.roles.list(guild.id);
     if (roles.length === 0) return reply(tr('roles.replies.noRoles'));
 
-    const message = await channel.send(renderPicker(guild, roles)).catch(() => null);
+    const message = await channel
+      .send({ ...cardMessage(renderPicker(guild, roles)), allowedMentions: { parse: [] } })
+      .catch(() => null);
     if (!message) return reply(tr('roles.replies.postFailed', { channel: channel.toString() }));
 
     const previous = await getGuildSettings(guild.id);

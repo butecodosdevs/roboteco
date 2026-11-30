@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { type GuildInteraction, inject, Subcommand } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { BirthdaysService } from '../../birthdays.service';
 
 @Subcommand(localize(new SlashCommandSubcommandBuilder(), 'birthdays.upcoming'))
@@ -31,9 +32,10 @@ export class UpcomingSubcommand {
           user: `<@${b.userId}>`,
         }),
       );
-    const embed = new EmbedBuilder()
-      .setTitle(tr('birthdays.replies.upcomingTitle'))
-      .setDescription(lines.join('\n'));
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    const card: Card = {
+      title: tr('birthdays.replies.upcomingTitle'),
+      description: lines.join('\n'),
+    };
+    return interaction.reply(cardMessage(card, { ephemeral: true }));
   }
 }

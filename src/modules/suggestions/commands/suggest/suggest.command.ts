@@ -2,6 +2,7 @@ import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { Command, type GuildInteraction, inject } from '@/core';
 import { getGuildSettings } from '@/db';
 import { localize, translator } from '@/i18n';
+import { cardMessage } from '@/lib/card';
 import { renderSuggestion } from '../../components/vote.button';
 import { SuggestionsService } from '../../suggestions.service';
 
@@ -33,7 +34,7 @@ export class SuggestCommand {
     );
     const view = await renderSuggestion(interaction.guild, suggestion, { up: 0, down: 0 });
     const message = await channel
-      .send({ ...view, allowedMentions: { parse: [] } })
+      .send({ ...cardMessage(view), allowedMentions: { parse: [] } })
       .catch(() => null);
     if (!message) {
       await this.suggestions.remove(suggestion.id);

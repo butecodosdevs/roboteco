@@ -9,6 +9,7 @@ import {
 import { customId, type GuildModalInteraction, inject, Modal } from '@/core';
 import { getGuildSettings } from '@/db';
 import { t, translator } from '@/i18n';
+import { cardMessage } from '@/lib/card';
 import { ReportsService } from '../reports.service';
 import { renderReport } from './report-action.button';
 
@@ -76,7 +77,10 @@ export class ReportModal {
       reason,
       ...target,
     });
-    await channel.send({ ...renderReport(guild, report), allowedMentions: { parse: [] } });
+    await channel.send({
+      ...cardMessage(renderReport(guild, report)),
+      allowedMentions: { parse: [] },
+    });
     return reply('reports.replies.sent');
   }
 }
