@@ -16,7 +16,8 @@ The visual source of truth for the staff panel: the overview dashboard and the b
 | `tokens/tokens.css` | The same tokens as CSS variables, dark by default, light by system setting or `data-theme` on `<html>`. This is the file a front end imports. |
 | `tokens/gen.py` | Generates the JSON files and `tokens.css`. Edit the values here, then run `python3 design/tokens/gen.py`. |
 | `example/` | The dashboard and the components in plain HTML and CSS, built only from `tokens.css`. |
-| `assets/` | The logo as SVG and PNG. |
+| `assets/buteco-logo.svg` | The logo. Use the SVG and export it to whatever size or format you need; the PNG next to it is only a 512 px preview. |
+| `assets/buteco-mark.svg` | **Proposal:** a simplified mark for 32 px and below (sidebar, favicon), where the full illustration turns into noise. See `screenshots/logo-small-sizes.png`. |
 | `screenshots/` | Exports of the design file and of the example. |
 
 The design file has three pages:
@@ -95,6 +96,12 @@ Spacing is always a multiple of 4. Radii are 4, 6, 8, 12 or full.
 ## Components
 
 Actions/Button (Primary, Secondary, Ghost, Destructive × SM, MD, LG) · Actions/Icon button · Feedback/Badge · Feedback/Alert · Feedback/Toast · Forms/Toggle · Forms/Checkbox · Forms/Input · Forms/Segmented · Display/Avatar · Navigation/Nav item · Data/KPI · Data/Table row · Data/Ranked bar · Layout/Card header · Bot/Module row · Bot/Service row · Charts/Legend · Charts/Tooltip · Charts/Annotation · States/Empty state · States/Skeleton row · Overlays/Confirm dialog
+
+## Logo at small sizes
+
+The logo is a detailed illustration, so at 32 px and below its details blur together even as SVG. `assets/buteco-mark.svg` is a proposal for those sizes, using the logo's orange and the dark blue of its `{Devs}` badge. Until it is agreed, the design and the example keep the full logo.
+
+![Full logo and proposed mark at 16, 24, 32 and 48 px](screenshots/logo-small-sizes.png)
 
 ## Known limits
 
