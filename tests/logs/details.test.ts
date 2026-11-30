@@ -86,7 +86,7 @@ async function guildIn(locale = 'en-US') {
     channels: { fetch: async (cid: string) => (cid === LOG ? channel : null) },
     fetchAuditLogs: async () => null,
   } as any;
-  return { guild, posts };
+  return { guild, posts, channel };
 }
 
 const overwrite = (id: string, allow: bigint[], deny: bigint[] = []) => ({
@@ -414,4 +414,41 @@ test('Manage Expressions, which discord.js names twice, is listed and counted on
   );
   const line = read(posts[1]).text;
   assert.equal(line.split(name).length - 1, 1, 'named once in the role line');
+});
+
+test('the entry still posts, without the button, when its details cannot be stored', async () => {
+  const { guild, posts } = await guildIn();
+  const store = inject(LogDetailsService);
+  const original = store.store;
+  store.store = async () => {
+    throw new Error('database down');
+  };
+  try {
+    await service.channelUpdated(
+      channel(guild, {}, [overwrite('r1', [])]),
+      channel(guild, {}, [overwrite('r1', [PermissionFlagsBits.SendMessages])]),
+    );
+  } finally {
+    store.store = original;
+  }
+  assert.equal(posts.length, 1, 'the entry is posted');
+  const { text, buttons } = read(posts[0]);
+  assert.ok(text.includes('<#c1>'));
+  assert.deepEqual(buttons, [], 'no button that would lead nowhere');
+});
+
+test('details are deleted when the entry they belong to could not be posted', async () => {
+  const { guild, channel: log } = await guildIn();
+  log.send = async () => {
+    throw new Error('Missing Access');
+  };
+  await service.channelUpdated(
+    channel(guild, {}, [overwrite('r1', [])]),
+    channel(guild, {}, [overwrite('r1', [PermissionFlagsBits.SendMessages])]),
+  );
+  const rows = await db
+    .select()
+    .from(schema.logDetails)
+    .where(eq(schema.logDetails.guildId, guild.id));
+  assert.equal(rows.length, 0);
 });

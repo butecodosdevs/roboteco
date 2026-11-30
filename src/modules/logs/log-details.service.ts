@@ -52,6 +52,10 @@ export class LogDetailsService {
     return row ?? null;
   }
 
+  async remove(guildId: string, id: number): Promise<void> {
+    await db.delete(table).where(and(eq(table.id, id), eq(table.guildId, guildId)));
+  }
+
   async purgeGuild(guildId: string): Promise<void> {
     await db.delete(table).where(eq(table.guildId, guildId));
   }

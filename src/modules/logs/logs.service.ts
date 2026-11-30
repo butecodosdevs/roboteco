@@ -32,6 +32,7 @@ import { cache } from '@/cache';
 import { Injectable, inject } from '@/core';
 import { getGuildSettings, updateGuildSettings } from '@/db';
 import { type MessageKey, translator } from '@/i18n';
+import { reportError } from '@/logger';
 import { InvitesService } from '@/modules/invites/invites.service';
 import { type ExpectedAction, ModerationService } from '@/modules/moderation/moderation.service';
 import { type Actor, AuditService } from './audit.service';
@@ -340,22 +341,32 @@ export class LogsService {
     for (const file of files) {
       container.addFileComponents(new FileBuilder().setURL(`attachment://${file.name}`));
     }
-    if (details && details.length > 0) {
-      const id = await this.detailStore.store(guild.id, texts.join('\n'), details);
+    // Without the stored details the entry still goes out, as the line without its button.
+    const detailId =
+      details && details.length > 0
+        ? await this.detailStore.store(guild.id, texts.join('\n'), details).catch((error) => {
+            reportError(error, { guildId: guild.id, event }, 'Failed to store log details');
+            return null;
+          })
+        : null;
+    if (detailId !== null) {
       container.addActionRowComponents(
         new ActionRowBuilder<ButtonBuilder>().addComponents(
-          detailsButton(guild.preferredLocale, id),
+          detailsButton(guild.preferredLocale, detailId),
         ),
       );
     }
-    await resolved.channel
-      .send({
+    try {
+      await resolved.channel.send({
         components: [container],
         files,
         flags: MessageFlags.IsComponentsV2,
         allowedMentions: { parse: [] },
-      })
-      .catch(() => undefined);
+      });
+    } catch {
+      if (detailId !== null)
+        await this.detailStore.remove(guild.id, detailId).catch(() => undefined);
+    }
   }
 
   /** "<@id>", or "<@moderator> (through roboteco)" when the bot acted on a moderator's behalf. */
