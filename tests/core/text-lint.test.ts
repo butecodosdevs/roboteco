@@ -124,6 +124,7 @@ test('every kind of layout symbol is reported, with what to use instead', () => 
 test('emoji, Markdown lists and ordinary punctuation are fine', () => {
   for (const text of [
     '✅ now allowed: Send Messages',
+    '↩️ Back, ➡️ Next, ▪️ item',
     '❌ denied, ➖ back to default, ⏳ open, 🕊️ unban',
     '- Levels: your XP in each server.',
     'Suggestion #3: Open (by <@1>), 50% done; see {/tag add}.',
@@ -131,6 +132,27 @@ test('emoji, Markdown lists and ordinary punctuation are fine', () => {
   ]) {
     assert.deepEqual(findLayoutSymbols(text), [], text);
   }
+});
+
+test('an escaped symbol is still the symbol on screen', () => {
+  const source =
+    "const a = 'old \\u2192 new';\nconst b = 'a \\u{00B7} b';\nconst c = 'a \\xB7 b';\nconst d = '\\u2705 ok';";
+  const flagged = stringLiterals(source)
+    .filter((literal) => findLayoutSymbols(literal.text).length > 0)
+    .map((literal) => literal.line);
+  assert.deepEqual(flagged, [1, 2, 3]);
+});
+
+test('a division after i++ does not hide the strings that follow it', () => {
+  const source = "let n = i++ / 2; const b = 'a → b';";
+  assert.equal(
+    findLayoutSymbols(
+      stringLiterals(source)
+        .map((l) => l.text)
+        .join(),
+    ).length,
+    1,
+  );
 });
 
 test('a symbol in a comment is not bot text', () => {

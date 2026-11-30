@@ -165,7 +165,7 @@ type ChannelWithOverwrites = NonThreadGuildBasedChannel & {
 const permissionState = (overwrite: PermissionOverwrites | undefined, flag: string) =>
   overwrite?.allow.has(flag as never) ? '✅' : overwrite?.deny.has(flag as never) ? '❌' : '➖';
 
-/** One entry per role or member whose overwrite changed, e.g. "<@&id>: SendMessages ➖→❌". */
+/** One entry per role or member whose overwrite changed, e.g. "<@&id>: SendMessages from ➖ to ❌". */
 function overwriteChanges(
   tr: Tr,
   before: ChannelWithOverwrites,

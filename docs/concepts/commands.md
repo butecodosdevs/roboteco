@@ -49,7 +49,7 @@ When an embed has states (a case type, a suggestion's status, a giveaway that en
 const embed = new EmbedBuilder()
   .setAuthor({ name: author.tag, iconURL: author.displayAvatarURL() })
   .setDescription(suggestion.content)
-  // "Suggestion #3 · ✅ Approved"
+  // "Suggestion #3: ✅ Approved"
   .setFooter({ text: tr('suggestions.embed.footer', { id, status: `✅ ${tr('suggestions.status.approved')}` }) });
 ```
 
