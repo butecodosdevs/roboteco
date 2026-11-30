@@ -234,6 +234,29 @@ test('messages: a member can only post where they could post, and only edit what
   );
 });
 
+test('messages: a valid message with more components than Discord allows is refused, not sent', async () => {
+  const s = server();
+  s.role('300000000000000010', 1, [PermissionFlagsBits.EmbedLinks]);
+  s.member('200000000000000021', ['300000000000000010']);
+  s.channel('400000000000000003');
+  const scope = s.scope({ userId: '200000000000000021' }, '400000000000000003');
+  const posted = await call('discord.messages.send', scope, { content: 'small' });
+
+  // 9 cards of a title, thumbnail and image are 45 components, within the schema's 10 embeds.
+  const card = {
+    title: 't',
+    thumbnail: 'https://example.com/t.png',
+    image: 'https://example.com/i.png',
+  };
+  const embeds = Array(9).fill(card);
+  assert.equal(await refusal(call('discord.messages.send', scope, { embeds })), 'too_large');
+  assert.equal(
+    await refusal(call('discord.messages.edit', scope, { ...posted, embeds })),
+    'too_large',
+  );
+  assert.equal(s.sent.length, 1, 'only the first message reached Discord');
+});
+
 test('dm.send: at most 5 DMs per member per plugin per hour', async () => {
   const s = server();
   s.member('200000000000000030');

@@ -12,8 +12,8 @@ import {
   TextInputStyle,
   UserSelectMenuBuilder,
 } from 'discord.js';
-import { Injectable } from '@/core';
-import { type Card, cardEdit, cardMessage } from '@/lib/card';
+import { CapabilityError, Injectable } from '@/core';
+import { type Card, CardError, cardEdit, cardMessage } from '@/lib/card';
 import type { MessageBody, PluginAction } from './plugin-manifest.service';
 
 /** Custom ids of plugin components start with this; the core router leaves them to plugins. */
@@ -45,6 +45,7 @@ export class PluginRenderService {
    * Every plugin message is Components V2, plain text included, because Discord never lets a
    * message go back to the classic format: a plugin that answered with a card and later updates the
    * message with plain text would otherwise be refused. `edit` clears what the classic format had.
+   * Throws a `CapabilityError` when Discord would refuse the message, which the schema can't see.
    */
   message(pluginId: string, body: MessageBody, options: { edit?: boolean } = {}) {
     const cards = (body.embeds ?? []).map(
@@ -65,11 +66,16 @@ export class PluginRenderService {
       text: body.content || undefined,
       rows: (body.components ?? []).map((row) => this.row(pluginId, row)),
     };
-    return {
-      ...(options.edit ? cardEdit(cards, layout) : cardMessage(cards, layout)),
-      // The bot posts plugin text on members' behalf; it never pings anyone.
-      allowedMentions: { parse: [] },
-    };
+    try {
+      return {
+        ...(options.edit ? cardEdit(cards, layout) : cardMessage(cards, layout)),
+        // The bot posts plugin text on members' behalf; it never pings anyone.
+        allowedMentions: { parse: [] },
+      };
+    } catch (error) {
+      if (!(error instanceof CardError)) throw error;
+      throw new CapabilityError(error.reason, error.message);
+    }
   }
 
   modal(pluginId: string, modal: ModalAction): ModalBuilder {

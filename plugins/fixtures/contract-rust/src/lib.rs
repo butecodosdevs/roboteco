@@ -20,7 +20,8 @@ pub fn manifest() -> FnResult<Json<Value>> {
             { "name": "form", "description": "Opens a form" },
             { "name": "staff", "description": "Staff only", "defaultMemberPermissions": ["BanMembers"] },
             { "name": "spin", "description": "Never answers" },
-            { "name": "alloc", "description": "Allocates until the sandbox stops it" }
+            { "name": "alloc", "description": "Allocates until the sandbox stops it" },
+            { "name": "big", "description": "A valid answer with more components than Discord allows" }
         ],
         "contextMenus": [{ "type": "user", "name": "Inspect" }],
         "events": ["memberJoin"],
@@ -48,6 +49,10 @@ pub fn handle_command(Json(input): Json<Value>) -> FnResult<Json<Value>> {
             "fields": [{ "id": "text", "label": "What do you think?", "style": "paragraph" }]
         }]}),
         (_, Some("staff")) => reply("staff only".into()),
+        (_, Some("big")) => json!({ "actions": [{ "type": "reply",
+            "embeds": (0..9).map(|i| json!({ "title": format!("card {i}"),
+                "thumbnail": "https://example.com/t.png", "image": "https://example.com/i.png" }))
+                .collect::<Vec<_>>() }] }),
         (_, Some("spin")) => loop {},
         (_, Some("alloc")) => {
             let mut chunks: Vec<Vec<u8>> = Vec::new();

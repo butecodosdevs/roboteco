@@ -162,7 +162,22 @@ test('a button click reaches the plugin and updates the message it is on', async
     const [[kind, payload]] = click.calls;
     assert.equal(kind, 'update');
     assert.ok(cardText(payload).split('\n').includes(expected));
+    // Discord turns a classic message into Components V2 only when the edit clears both.
+    assert.equal(payload.content, null);
+    assert.deepEqual(payload.embeds, []);
   }
+});
+
+test('an answer Discord would refuse for its size tells the member the plugin failed, and sends nothing of it', async () => {
+  const big = interaction('command', { commandName: 'big' });
+  await listener.execute(big);
+  assert.deepEqual(
+    big.calls.map(([kind]: Call) => kind),
+    ['reply'],
+  );
+  const [[, refused]] = big.calls;
+  assert.equal(refused.flags, MessageFlags.Ephemeral);
+  assert.equal(refused.components, undefined, 'none of the oversized cards was sent');
 });
 
 test('a click the plugin answers with nothing is just acknowledged', async () => {
