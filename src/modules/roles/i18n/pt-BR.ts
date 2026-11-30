@@ -36,7 +36,7 @@ export const rolesPtBR: Messages['roles'] = {
     },
     replies: {
       done: '{count} cargo(s) ligados em {url}',
-      pair: '{emoji} → {role}',
+      pair: '{emoji} dá {role}',
       invalid: 'Ignorado, não é um emoji seguido de um cargo: {items}',
       duplicate: 'Ignorado {emoji}: aparece duas vezes.',
       tooMany: 'Ignorado: uma mensagem pode ter no máximo {max} reações.',

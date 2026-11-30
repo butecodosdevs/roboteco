@@ -7,7 +7,7 @@ export const invitesEnUS = {
     count: '{user} invited **{active}** member(s) who are still here ({total} in total).',
     none: 'No tracked invites yet.',
     topTitle: 'Top inviters',
-    line: '**{position}.** {user} · {active} ({total} total)',
+    line: '**{position}.** {user}: {active} ({total} total)',
     intentDisabled:
       'Note: the bot is running without the Server Members intent, so joins are not being tracked until the bot owner enables it.',
   },

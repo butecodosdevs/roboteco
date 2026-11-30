@@ -12,7 +12,7 @@ export const suggestionsEnUS = {
   },
   status: { pending: 'Open', approved: 'Approved', denied: 'Denied' },
   embed: {
-    footer: 'Suggestion #{id} · {status}',
+    footer: 'Suggestion #{id}: {status}',
     decision: 'Decision by {moderator}',
     noReason: 'No reason given',
   },

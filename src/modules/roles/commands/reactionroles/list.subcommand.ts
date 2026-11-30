@@ -24,7 +24,7 @@ export class ListSubcommand {
       const pairs = group.map(
         (row) => `${/^\d+$/.test(row.emoji) ? `<:e:${row.emoji}>` : row.emoji} <@&${row.roleId}>`,
       );
-      return `${url}\n${pairs.join(' · ')}`;
+      return `${url}\n${pairs.join(', ')}`;
     });
     const embed = new EmbedBuilder()
       .setTitle(tr('roles.reaction.replies.listTitle'))

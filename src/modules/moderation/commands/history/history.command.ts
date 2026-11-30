@@ -28,7 +28,7 @@ export class HistoryCommand {
     const lines = cases.map((entry) => {
       const when = `<t:${Math.floor(entry.createdAt.getTime() / 1000)}:R>`;
       const reason = entry.reason ?? tr('moderation.log.noReason');
-      return `**#${entry.number}** · ${tr(`moderation.actions.${entry.action}`)} · ${when} · ${reason}`;
+      return `**#${entry.number}** ${tr(`moderation.actions.${entry.action}`)}, ${when}: ${reason}`;
     });
     const embed = new EmbedBuilder()
       .setTitle(tr('moderation.log.historyTitle', { user: user.tag }))

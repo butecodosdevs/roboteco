@@ -26,7 +26,7 @@ export function renderPicker(
         tr('roles.picker.description'),
         '',
         ...available.map((r) =>
-          r.description ? `<@&${r.roleId}> · ${r.description}` : `<@&${r.roleId}>`,
+          r.description ? `<@&${r.roleId}>: ${r.description}` : `<@&${r.roleId}>`,
         ),
       ].join('\n'),
     );

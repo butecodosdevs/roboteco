@@ -32,6 +32,7 @@ export const safetyPtBR: Messages['safety'] = {
     author: '**Autor:** {user} ({id})',
     channel: '**Canal:** {channel}',
     finding: '`{target}`: {source} ({detail})',
+    redirectsTo: ' (redireciona para {url})',
     recheck: 'Encontrado quando a mensagem foi verificada de novo depois de enviada.',
     notDeleted:
       '⚠️ Não consegui apagar a mensagem. Me dê a permissão Gerenciar Mensagens nesse canal.',

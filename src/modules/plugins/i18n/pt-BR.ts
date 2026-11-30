@@ -14,7 +14,7 @@ export const pluginsPtBR: Messages['plugins'] = {
     empty: 'O plugin **{plugin}** não tinha nada a dizer.',
     none: 'Nenhum plugin instalado.',
     listTitle: 'Plugins',
-    line: '**{plugin}** {version} · {commands} · permissões: {permissions}',
+    line: '**{plugin}** {version}, {commands}, permissões: {permissions}',
     noPermissions: 'nenhuma',
   },
 };

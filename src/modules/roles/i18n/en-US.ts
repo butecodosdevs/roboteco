@@ -32,7 +32,7 @@ export const rolesEnUS = {
     },
     replies: {
       done: 'Linked {count} role(s) on {url}',
-      pair: '{emoji} → {role}',
+      pair: '{emoji} gives {role}',
       invalid: 'Skipped, not an emoji followed by a role: {items}',
       duplicate: 'Skipped {emoji}: it appears twice.',
       tooMany: 'Skipped: a message can have at most {max} reactions.',

@@ -24,7 +24,7 @@ export const levelsPtBR: Messages['levels'] = {
   },
   board: {
     title: 'Ranking',
-    line: '**{position}.** {user} · nível {level} · {xp} XP',
+    line: '**{position}.** {user}, nível {level}, {xp} XP',
   },
   levelUp: 'Parabéns {user}, você chegou ao nível **{level}**!',
   replies: {

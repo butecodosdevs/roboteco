@@ -5,7 +5,7 @@
 The project layout is checked by the linter. `pnpm lint` runs three checkers after Biome's normal rules:
 - **Per file**: Biome, using `biome-plugins/structure.grit`. Results also show in the editor.
 - **Across files**: `scripts/lint-structure.ts`, also available as `pnpm lint:structure`.
-- **Command names in text**: `scripts/lint-command-refs.ts` (`pnpm lint:commands`) loads the real command definitions and fails on a command name typed into a string instead of `{/path}` ([i18n](i18n.md#commands-in-messages)).
+- **Bot text**: `scripts/lint-text.ts` (`pnpm lint:text`) checks every string in `src/`. It loads the real command definitions and fails on a command name typed into a string instead of `{/path}` ([commands in messages](i18n.md#commands-in-messages)), and on layout symbols such as `→`, `·` and `•` ([text style](i18n.md#text-style)).
 
 Each one fails the run with a `path:line` message.
 

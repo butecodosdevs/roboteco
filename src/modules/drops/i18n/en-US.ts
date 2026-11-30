@@ -32,9 +32,9 @@ export const dropsEnUS = {
     notConfigured: 'Drops are not enabled in {channel}.',
     none: 'No channels have drops yet.',
     listTitle: 'Drop channels',
-    line: '{channel} · every {every} messages · {xp} XP · {progress}/{every} counted so far',
+    line: '{channel}, every {every} messages, {xp} XP, {progress}/{every} counted so far',
     topTitle: 'Top airdrop winners',
-    topLine: '**{position}.** {user} · {claims} wins · {xp} XP',
+    topLine: '**{position}.** {user}, {claims} wins, {xp} XP',
     noClaims: 'Nobody has won an airdrop yet.',
   },
 } as const;

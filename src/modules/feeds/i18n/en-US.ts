@@ -17,6 +17,6 @@ export const feedsEnUS = {
     notFound: 'Feed #{id} does not exist.',
     none: 'No feeds yet. Add one with {/feeds add}.',
     listTitle: 'Followed feeds',
-    line: '**#{id}** · {title} · {channel}',
+    line: '**#{id}** {title} in {channel}',
   },
 } as const;

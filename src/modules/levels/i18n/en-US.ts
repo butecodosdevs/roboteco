@@ -19,7 +19,7 @@ export const levelsEnUS = {
   },
   board: {
     title: 'Leaderboard',
-    line: '**{position}.** {user} · level {level} · {xp} XP',
+    line: '**{position}.** {user}, level {level}, {xp} XP',
   },
   levelUp: 'GG {user}, you reached level **{level}**!',
   replies: {
