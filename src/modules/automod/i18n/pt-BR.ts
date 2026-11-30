@@ -41,6 +41,8 @@ export const automodPtBR: Messages['automod'] = {
     botPermission: 'Preciso da permissão Gerenciar servidor para gerenciar o AutoMod.',
     none: 'Nenhuma regra de AutoMod neste servidor.',
     listTitle: 'Regras de AutoMod',
+    ruleOn: '🟢 {name}: ativada',
+    ruleOff: '⚪ {name}: desativada',
     removed: 'Regra **{name}** apagada.',
     notFound: 'Essa regra não existe.',
     noWords: 'Informe pelo menos uma palavra.',

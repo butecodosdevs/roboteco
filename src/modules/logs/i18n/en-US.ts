@@ -47,6 +47,8 @@ export const logsEnUS = {
     statusChannel: 'Channel',
     statusNoChannel: 'Not set. Run {/moderation log server}.',
     statusEvents: 'Events',
+    eventOn: '🟢 {event}: on',
+    eventOff: '🔴 {event}: off',
     statusIgnored: 'Ignored channels',
     statusAuditLog: 'Audit log',
     auditLogMissing: '⚠️ The bot needs the View Audit Log permission to show who did each action.',

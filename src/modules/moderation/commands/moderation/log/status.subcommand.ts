@@ -28,7 +28,11 @@ export class LogStatusSubcommand {
         {
           name: tr('logs.replies.statusEvents'),
           value: logEvents
-            .map((event) => `${disabled.has(event) ? '🔴' : '🟢'} ${tr(`logs.events.${event}`)}`)
+            .map((event) =>
+              tr(disabled.has(event) ? 'logs.replies.eventOff' : 'logs.replies.eventOn', {
+                event: tr(`logs.events.${event}`),
+              }),
+            )
             .join('\n'),
         },
         {

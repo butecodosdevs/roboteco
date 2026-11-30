@@ -50,6 +50,8 @@ export const logsPtBR = {
     statusChannel: 'Canal',
     statusNoChannel: 'Não definido. Use {/moderation log server}.',
     statusEvents: 'Eventos',
+    eventOn: '🟢 {event}: ativado',
+    eventOff: '🔴 {event}: desativado',
     statusIgnored: 'Canais ignorados',
     statusAuditLog: 'Registro de auditoria',
     auditLogMissing:
