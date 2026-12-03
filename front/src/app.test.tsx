@@ -214,9 +214,9 @@ test('the last person with access cannot be removed, and a bad address is refuse
   assert.equal(server.sent('PUT', '/api/panel/auth/access').length, 0);
 });
 
-// ---- behaviour the single-file panel had and this one lost: drop `todo` with each fix ---
+// ---- behaviour the single-file panel had -----------------------------------
 
-test('switching language keeps the chosen server', { todo: true }, async () => {
+test('switching language keeps the chosen server', async () => {
   await open();
   fireEvent.change(picker(), { target: { value: 'g1' } });
   await screen.findByText('leader of g1');
@@ -225,7 +225,7 @@ test('switching language keeps the chosen server', { todo: true }, async () => {
   assert.equal(screen.getByLabelText<HTMLSelectElement>(DICT.en['guild.pick']).value, 'g1');
 });
 
-test('the automatic refresh keeps saying how the person signed in', { todo: true }, async () => {
+test('the automatic refresh keeps saying how the person signed in', async () => {
   mock.timers.enable({ apis: ['setInterval'] });
   await open();
   nav('about');
@@ -236,7 +236,7 @@ test('the automatic refresh keeps saying how the person signed in', { todo: true
   assert.ok(screen.queryByText(pt['ab.env.sessionDiscord']));
 });
 
-test('after signing out the panel stops asking for server data', { todo: true }, async () => {
+test('after signing out the panel stops asking for server data', async () => {
   mock.timers.enable({ apis: ['setInterval'] });
   await open();
   fireEvent.click(button(pt['foot.logout']));
@@ -247,9 +247,7 @@ test('after signing out the panel stops asking for server data', { todo: true },
   assert.equal(server.calls.length, before);
 });
 
-test('a plugin command cannot be clicked twice while the first click is in flight', {
-  todo: true,
-}, async () => {
+test('a plugin command cannot be clicked twice while the first click is in flight', async () => {
   await open();
   let release: (r: Response) => void = () => {};
   server.on(
@@ -269,7 +267,7 @@ test('a plugin command cannot be clicked twice while the first click is in fligh
   assert.equal(sent, 1);
 });
 
-test('the plugins page does not say it is empty while it is loading', { todo: true }, async () => {
+test('the plugins page does not say it is empty while it is loading', async () => {
   await open();
   server.on('GET /api/panel/plugins', () => new Promise<Response>(() => {}));
   nav('plugins');
@@ -277,9 +275,7 @@ test('the plugins page does not say it is empty while it is loading', { todo: tr
   assert.ok(!screen.queryByText(pt['pl.empty']));
 });
 
-test('the panel does not say there are no servers before it has asked', {
-  todo: true,
-}, async () => {
+test('the panel does not say there are no servers before it has asked', async () => {
   server = fakeServer();
   globalThis.fetch = () => new Promise<Response>(() => {});
   render(<App />);
@@ -287,7 +283,7 @@ test('the panel does not say there are no servers before it has asked', {
   assert.ok(!screen.queryByText(pt['nogs.lede']));
 });
 
-test('spaces around a setting are not saved', { todo: true }, async () => {
+test('spaces around a setting are not saved', async () => {
   await open();
   nav('settings');
   fireEvent.change(await screen.findByDisplayValue('info'), { target: { value: ' debug ' } });
@@ -296,9 +292,7 @@ test('spaces around a setting are not saved', { todo: true }, async () => {
   assert.deepEqual(server.sent('PUT', '/api/panel/settings')[0]?.body, { LOG_LEVEL: 'debug' });
 });
 
-test('the toast after turning a plugin on says how many commands, with the noun', {
-  todo: true,
-}, async () => {
+test('the toast after turning a plugin on says how many commands, with the noun', async () => {
   await open();
   nav('plugins');
   fireEvent.click(await screen.findByRole('button', { name: pt['plug.activate'] }));

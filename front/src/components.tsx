@@ -183,3 +183,51 @@ export function Stat({
     </span>
   );
 }
+
+/** What each page shows until its data arrives. */
+export function Skeleton({ view }: { view: string }) {
+  if (view === 'plugins' || view === 'commands') {
+    return (
+      <>
+        <SkHead />
+        <div className="stack">
+          <SkCardHead width={220} />
+          <SkCardHead width={180} />
+        </div>
+      </>
+    );
+  }
+  if (view === 'settings') {
+    return (
+      <>
+        <SkHead />
+        <div className="stack">
+          <SkTable />
+          <SkList rows={2} />
+        </div>
+      </>
+    );
+  }
+  const overview = view === 'overview';
+  return (
+    <>
+      <SkHead />
+      {overview ? <SkMetrics /> : null}
+      <div className="cols">
+        <div className="stack">
+          <SkList rows={4} />
+          {overview ? <SkList rows={3} /> : null}
+        </div>
+        <div className="stack">
+          <SkList rows={3} />
+          {overview ? (
+            <>
+              <SkList rows={2} />
+              <SkList rows={2} />
+            </>
+          ) : null}
+        </div>
+      </div>
+    </>
+  );
+}

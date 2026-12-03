@@ -144,10 +144,12 @@ export function SettingsPage({
   }
 
   const changed = Object.fromEntries(
-    Object.entries(draft).filter(([key, value]) => {
-      const field = settings.fields.find((f) => f.key === key);
-      return field && value !== (field.value ?? '');
-    }),
+    Object.entries(draft)
+      .map(([key, value]) => [key, value.trim()] as const)
+      .filter(([key, value]) => {
+        const field = settings.fields.find((f) => f.key === key);
+        return field && value !== (field.value ?? '');
+      }),
   );
 
   return (

@@ -168,7 +168,7 @@ function PluginCard({
 }: {
   p: Plugin;
   lang: Lang;
-  busy: boolean;
+  busy: Record<string, boolean>;
   onToggle: Props['onToggle'];
   onToggleCommand: Props['onToggleCommand'];
   t: Props['t'];
@@ -207,7 +207,7 @@ function PluginCard({
           <button
             type="button"
             className="btn sm"
-            disabled={busy}
+            disabled={Boolean(busy[p.id])}
             onClick={() => onToggle(p.id, !p.enabled)}
           >
             {p.enabled ? t('plug.deactivate') : t('plug.activate')}
@@ -234,7 +234,7 @@ function PluginCard({
                 key={cmd.code}
                 cmd={cmd}
                 scope={p.id}
-                busy={busy}
+                busy={Boolean(busy[`${p.id}:${cmd.code}`])}
                 onToggle={onToggleCommand}
                 t={t}
               />
@@ -313,7 +313,7 @@ export function PluginsPage({
               key={p.id}
               p={p}
               lang={lang}
-              busy={Boolean(busy[p.id])}
+              busy={busy}
               onToggle={onToggle}
               onToggleCommand={onToggleCommand}
               t={t}

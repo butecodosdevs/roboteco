@@ -1,7 +1,7 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createApi, ERROR_KEYS } from './api';
-import { Card, Empty, Stat } from './components';
-import { browserLang, initials, LANGS, nf, storedLang } from './format';
+import { PageHead, Skeleton } from './components';
+import { browserLang, initials, LANGS, nf, pl, storedLang } from './format';
 import type { Dict, Lang } from './i18n';
 import { createI18n } from './i18n/t';
 import { Icon } from './icons';
@@ -67,6 +67,19 @@ export function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // Signing out drops everything that was read, so nothing keeps polling or stays on screen.
+  const showLogin = useCallback((message: string) => {
+    setLogin(message);
+    setMeta(null);
+    setGuild(null);
+    setData(null);
+    setPlugins(null);
+    setBuiltins(null);
+    setUsage(null);
+    setSettings(null);
+    setAccess(null);
+  }, []);
+
   // The server answers with a code (`not_loaded: hello`); the code becomes the
   // translated sentence and the detail is appended verbatim.
   const describeError = useCallback(
@@ -85,12 +98,16 @@ export function App() {
   const api = useMemo(
     () =>
       createApi({
-        onUnauthorized: (message) => setLogin(message),
+        onUnauthorized: showLogin,
         describeError,
         messages: { expired: t('login.expired'), off: t('login.off') },
       }),
-    [describeError, t],
+    [describeError, showLogin, t],
   );
+
+  // Boot runs once: depending on the language would boot again and reset the chosen server.
+  const boot = useRef({ api, t });
+  boot.current = { api, t };
 
   const guildQuery = useCallback(
     () => `?guild=${encodeURIComponent(guild ?? '')}&locale=${lang}`,
@@ -147,6 +164,7 @@ export function App() {
   // Boot: session first, then the guild list. A failure in either is the login
   // screen with the reason, never a blank panel.
   useEffect(() => {
+    const { api, t } = boot.current;
     let cancelled = false;
     (async () => {
       const params = new URLSearchParams(location.search);
@@ -177,7 +195,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [api, t]);
+  }, []);
 
   // Fetch the first guild's data once a guild is known.
   useEffect(() => {
@@ -188,10 +206,11 @@ export function App() {
   // Lazy per view, the same shape the single-file panel had: the fetch happens on
   // the first visit and the cached value is reused afterwards.
   useEffect(() => {
+    if (!guild) return;
     if (view === 'plugins' && plugins === null) void loadPlugins();
     if (view === 'commands' && builtins === null) void loadBuiltins();
     if (view === 'settings' && settings === null) void loadSettings();
-  }, [view, plugins, builtins, settings, loadPlugins, loadBuiltins, loadSettings]);
+  }, [guild, view, plugins, builtins, settings, loadPlugins, loadBuiltins, loadSettings]);
 
   // The footer's ping and the guild list go stale; 15s and never on the settings
   // page, where a re-render would fight the inputs.
@@ -200,7 +219,7 @@ export function App() {
     const timer = setInterval(() => {
       api<Meta>('/api/panel/guilds')
         .then(async (next) => {
-          setMeta(next);
+          setMeta((old) => old && { ...next, session: old.session });
           await loadGuild();
         })
         .catch(() => null);
@@ -266,14 +285,14 @@ export function App() {
         next
           ? t('toast.plugOn', {
               id,
-              n: `${payload.deployed?.plugin ?? 0}`,
+              n: pl(payload.deployed?.plugin ?? 0, lang, 'unit.published1', 'unit.publishedN', t),
             })
           : t('toast.plugOff', { id }),
       );
     });
 
   const toggleCommand = (scope: string, code: string, next: boolean) =>
-    runAction(`builtin:${code}`, async () => {
+    runAction(`${scope}:${code}`, async () => {
       const path =
         scope === 'builtin'
           ? `/api/panel/commands${guildQuery()}`
@@ -288,6 +307,11 @@ export function App() {
       showToast(next ? t('toast.cmdOn', { c: code }) : t('toast.cmdOff', { c: code }));
     });
 
+  const reloadedToast = (list: Plugin[]) =>
+    t('toast.reloaded', {
+      n: pl(list.filter((p) => p.loaded).length, lang, 'unit.plugin1', 'unit.pluginN', t),
+    });
+
   const refreshPlugins = () =>
     runAction('plugins-refresh', async () => {
       const payload = await api<PluginsPayload>(`/api/panel/plugins/refresh${guildQuery()}`, {
@@ -300,7 +324,7 @@ export function App() {
         const commands = await api<BuiltinsPayload>(`/api/panel/commands${guildQuery()}`);
         setBuiltins(commands.modules ?? builtins);
       }
-      showToast(t('toast.reloaded', { n: `${payload.plugins.filter((p) => p.loaded).length}` }));
+      showToast(reloadedToast(payload.plugins));
     });
 
   const refreshCommands = () =>
@@ -313,7 +337,7 @@ export function App() {
       if (payload.usage) setUsage(payload.usage);
       const commands = await api<BuiltinsPayload>(`/api/panel/commands${guildQuery()}`);
       setBuiltins(commands.modules ?? []);
-      showToast(t('toast.reloaded', { n: `${payload.plugins.filter((p) => p.loaded).length}` }));
+      showToast(reloadedToast(payload.plugins));
     });
 
   const saveSettings = (changes: Record<string, string>) =>
@@ -399,7 +423,7 @@ export function App() {
   const logout = () => {
     api('/api/panel/auth/logout', { method: 'POST', body: {} })
       .catch(() => null)
-      .then(() => setLogin(t('login.leaving')));
+      .then(() => showLogin(t('login.leaving')));
   };
 
   const langSelect = (
@@ -488,14 +512,16 @@ export function App() {
   );
 
   let body: ReactNode;
-  if (!current) {
-    body = (
-      <Card className="pad">
-        <Empty>{t('nogs.lede')}</Empty>
-      </Card>
-    );
-  } else if (!data && view === 'overview') {
-    body = null;
+  if (
+    !meta ||
+    (current &&
+      ((view === 'overview' && !data) ||
+        (view === 'plugins' && !plugins && !pluginError) ||
+        (view === 'settings' && !settings)))
+  ) {
+    body = <Skeleton view={view} />;
+  } else if (!current) {
+    body = <PageHead title={t('nogs.title')} lede={t('nogs.lede')} />;
   } else {
     switch (view) {
       case 'plugins':
@@ -644,13 +670,7 @@ export function App() {
             </div>
           </div>
 
-          <div className="fade">
-            {body ?? (
-              <Card className="pad">
-                <Stat>{t('set.loading')}</Stat>
-              </Card>
-            )}
-          </div>
+          <div className="fade">{body}</div>
         </div>
       </main>
 
