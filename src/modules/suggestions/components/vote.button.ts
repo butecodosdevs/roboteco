@@ -10,7 +10,8 @@ import { Button, customId, type GuildButtonInteraction, inject } from '@/core';
 import { translator } from '@/i18n';
 import { type Suggestion, SuggestionsService, type Votes } from '../suggestions.service';
 
-const colors = { pending: 0x5865f2, approved: 0x2ecc71, denied: 0xe74c3c } as const;
+// Shown next to the status word: embeds carry no color to tell the states apart.
+const statusEmojis = { pending: '⏳', approved: '✅', denied: '❌' } as const;
 
 export async function renderSuggestion(
   guild: Guild,
@@ -20,12 +21,11 @@ export async function renderSuggestion(
   const tr = translator(guild.preferredLocale);
   const author = await guild.client.users.fetch(suggestion.authorId).catch(() => null);
   const embed = new EmbedBuilder()
-    .setColor(colors[suggestion.status])
     .setDescription(suggestion.content)
     .setFooter({
       text: tr('suggestions.embed.footer', {
         id: suggestion.id,
-        status: tr(`suggestions.status.${suggestion.status}`),
+        status: `${statusEmojis[suggestion.status]} ${tr(`suggestions.status.${suggestion.status}`)}`,
       }),
     })
     .setTimestamp(suggestion.createdAt);

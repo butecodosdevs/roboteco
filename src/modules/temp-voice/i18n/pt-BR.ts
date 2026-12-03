@@ -38,13 +38,13 @@ export const tempVoicePtBR: Messages['tempVoice'] = {
   },
   channelName: 'Canal de {user}',
   welcome:
-    '{user}, este canal é seu e você é o admin dele: edite-o (nome, limite de membros, permissões), clique com o botão direito nas pessoas para desconectar, mover, silenciar ou ensurdecer, e gerencie este chat. Atalhos: `/voz nome`, `/voz limite`, `/voz expulsar`, `/voz convidar`, `/voz trancar`, `/voz destrancar`, `/voz transferir`.',
+    '{user}, este canal é seu e você é o admin dele: edite-o (nome, limite de membros, permissões), clique com o botão direito nas pessoas para desconectar, mover, silenciar ou ensurdecer, e gerencie este chat. Atalhos: {/voice name}, {/voice limit}, {/voice kick}, {/voice invite}, {/voice lock}, {/voice unlock}, {/voice transfer}.',
   invited: '{owner} te convidou para {channel}.',
   replies: {
     hubSet: 'Entrar em {channel} agora cria um canal de voz temporário.',
     hubRemoved: '{channel} não cria mais canais.',
     notHub: '{channel} não é um gerador.',
-    noHubs: 'Nenhum gerador ainda. Crie um com /vozdinamica configurar.',
+    noHubs: 'Nenhum gerador ainda. Crie um com {/tempvoice setup}.',
     hubsTitle: 'Geradores de canais',
     hubLine: '{channel} · limite {limit} · vazio {empty} min · inativo {idle} min',
     categoryRule: 'Os canais são criados em **{category}**, e quem cria administra o canal.',

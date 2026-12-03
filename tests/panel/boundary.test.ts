@@ -72,6 +72,7 @@ before(async () => {
     ],
     builtIn: ['ban', 'rank', 'ping'],
     owners: { ban: 'ModerationModule', rank: 'LevelsModule', ping: 'PingModule' },
+    publish: async () => assert.fail('nothing in this file publishes to Discord'),
   });
   server = startHttpServer(client, 4399);
 });

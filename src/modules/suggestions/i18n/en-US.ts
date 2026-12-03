@@ -18,7 +18,7 @@ export const suggestionsEnUS = {
   },
   replies: {
     posted: 'Your suggestion was posted in {channel}.',
-    notConfigured: 'Suggestions are not set up yet. Ask a moderator to run /suggestions channel.',
+    notConfigured: 'Suggestions are not set up yet. Ask a moderator to run {/suggestions channel}.',
     channelSet: 'Suggestions will be posted in {channel}.',
     notFound: 'Suggestion #{id} does not exist.',
     decided: 'Suggestion #{id} marked as {status}.',

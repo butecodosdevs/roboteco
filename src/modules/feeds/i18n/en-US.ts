@@ -15,7 +15,7 @@ export const feedsEnUS = {
     tooMany: 'A server can follow at most {max} feeds.',
     removed: 'Feed #{id} removed.',
     notFound: 'Feed #{id} does not exist.',
-    none: 'No feeds yet. Add one with /feeds add.',
+    none: 'No feeds yet. Add one with {/feeds add}.',
     listTitle: 'Followed feeds',
     line: '**#{id}** · {title} · {channel}',
   },

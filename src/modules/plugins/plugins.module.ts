@@ -107,14 +107,16 @@ export class PluginsModule implements OnReady, OnGuildRemove, OnUserErase, OnCom
   }
 
   async deployCommands(builtIn: ReadonlySet<string>) {
-    await this.registry.loadAll(undefined, (name) => builtIn.has(name));
+    // The running bot already has its plugins loaded; reloading them here would drop live ones.
+    const live = this.registry.isLive();
+    if (!live) await this.registry.loadAll(undefined, (name) => builtIn.has(name));
     const commands = this.registry
       .all()
       .flatMap((plugin) => [
         ...plugin.commands.map((spec) => this.manifests.toCommandJSON(spec)),
         ...plugin.contextMenus.map((spec) => this.manifests.toContextMenuJSON(spec)),
       ]);
-    await this.registry.unloadAll();
+    if (!live) await this.registry.unloadAll();
     return commands;
   }
 

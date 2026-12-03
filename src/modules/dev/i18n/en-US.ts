@@ -77,7 +77,7 @@ export const devEnUS = {
     unused: 'Not used by this scenario, ignored: {options}.',
     received: 'Received.',
     recordingOn:
-      'Recording this server into tests/fixtures/discord. Use /dev fidelity, its panel and the Fidelity menus, then do the events you want covered.',
+      'Recording this server into tests/fixtures/discord. Use {/dev fidelity}, its panel and the Fidelity menus, then do the events you want covered.',
     recordingOff: 'Stopped recording. {count} new files.',
     notRecording: 'Not recording.',
     emitted: 'Fired `{event}`.',

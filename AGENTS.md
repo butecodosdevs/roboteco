@@ -13,10 +13,12 @@ Read [docs/README.md](docs/README.md) first. Each concept doc explains what the 
 ## Rules
 
 - All user-facing text goes through i18n, with entries in **every** locale (`en-US` and `pt-BR`). See [i18n](docs/concepts/i18n.md).
+- Never type a command name into a message. Write `{/command subcommand}` (the en-US path), which renders as a mention each reader sees in their own language ([commands in messages](docs/concepts/i18n.md#commands-in-messages)). `pnpm lint` enforces it.
 - `name` keys in `en-US` are the command and option identifiers that handlers match on. Changing one is a breaking change.
 - Change the database only through `src/db/schema.ts` + `pnpm db:generate`. Commit the generated migration and never edit one that is already committed. See [database](docs/concepts/database.md).
 - Use `inject(Service)` for shared state. Never use module-level mutable state.
 - Components and staff-only buttons must check permissions themselves. Messages the bot posts on behalf of a member use `allowedMentions: { parse: [] }`.
+- Embeds have no color (ghost theme). Show state in the text, never only in the color. `pnpm lint` rejects `setColor` ([embeds](docs/concepts/commands.md#embeds)).
 - Time-based work goes through `schedule()` and a `@Job`, never `setTimeout`.
 - Plugins reach bot data only through `@Expose`d service methods with zod input and output schemas. Never give them raw database or Discord access, and never add host functions other than `call` ([plugins](docs/concepts/plugins.md#how-it-works)).
 - Use Valkey (`@/cache`) for counters, cooldowns and expiring state, with atomic commands and a TTL. Use Postgres for anything that must last ([cache](docs/concepts/cache.md)).
@@ -48,4 +50,4 @@ Tests live in `tests/` and run with `pnpm test` (Node's test runner via tsx), ag
 pnpm typecheck && pnpm lint && pnpm build && pnpm test
 ```
 
-`pnpm lint` runs Biome and the structure linter. If you changed slash command names, descriptions or options, `pnpm deploy-commands` must be run before they appear in Discord.
+`pnpm lint` runs Biome and the structure linter. The bot publishes slash commands on boot whenever the list changed since the last publish, so a restart (or `pnpm dev` reloading) puts changed names, descriptions or options in Discord. `pnpm deploy-commands` publishes without a restart.

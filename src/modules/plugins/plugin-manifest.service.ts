@@ -320,6 +320,7 @@ const embedSchema = z
     title: z.string().max(256).optional(),
     description: z.string().max(4096).optional(),
     url: z.url().optional(),
+    // Still accepted so existing plugins keep working, but never rendered: embeds are ghost-themed.
     color: z.number().int().min(0).max(0xffffff).optional(),
     fields: z
       .array(

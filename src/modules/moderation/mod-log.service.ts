@@ -9,13 +9,15 @@ import {
 } from './cases.service';
 import { ModerationSettingsService } from './moderation-settings.service';
 
-const colors: Record<CaseAction, number> = {
-  warn: 0xf1c40f,
-  timeout: 0xe67e22,
-  untimeout: 0x2ecc71,
-  kick: 0xe74c3c,
-  ban: 0x992d22,
-  unban: 0x2ecc71,
+// Embeds carry no color, so the case type is told apart at a glance here, next to its name.
+// Ban, unban and kick match the server log's emojis.
+const caseEmojis: Record<CaseAction, string> = {
+  warn: '⚠️',
+  timeout: '🔇',
+  untimeout: '🔊',
+  kick: '👢',
+  ban: '🔨',
+  unban: '🕊️',
 };
 
 export interface PurgeEntry {
@@ -33,12 +35,11 @@ export class ModLogService {
   caseEmbed(locale: string, entry: ModerationCase): EmbedBuilder {
     const tr = translator(locale);
     const embed = new EmbedBuilder()
-      .setColor(colors[entry.action])
       .setTitle(
-        tr('moderation.log.caseTitle', {
+        `${caseEmojis[entry.action]} ${tr('moderation.log.caseTitle', {
           case: entry.number,
           action: tr(`moderation.actions.${entry.action}`),
-        }),
+        })}`,
       )
       .addFields(
         {
@@ -89,7 +90,6 @@ export class ModLogService {
     if (!channel) return;
     const tr = translator(guild.preferredLocale);
     const embed = new EmbedBuilder()
-      .setColor(0x95a5a6)
       .setTitle(tr('moderation.log.purgeTitle'))
       .addFields(
         { name: tr('moderation.log.channel'), value: `<#${entry.channelId}>`, inline: true },
@@ -110,7 +110,6 @@ export class ModLogService {
     const channel = await this.channel(guild);
     if (!channel) return;
     const embed = new EmbedBuilder()
-      .setColor(0xe74c3c)
       .setTitle(title)
       .setDescription(description)
       .setTimestamp(new Date());

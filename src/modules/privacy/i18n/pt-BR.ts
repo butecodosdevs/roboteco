@@ -21,7 +21,7 @@ export const privacyPtBR: Messages['privacy'] = {
     '',
     'Os registros do servidor e de moderação são mensagens do Discord no servidor, então o bot não pode apagá-los.',
     'Quando o bot sai de um servidor, os dados desse servidor são apagados após {days} dias.',
-    'Use /privacidade apagar para apagar seus dados.',
+    'Use {/privacy delete} para apagar seus dados.',
   ].join('\n'),
   confirmSelf:
     'Isto apaga seus níveis, tags, sugestões e votos, lembretes, tickets e denúncias em **todos** os servidores. Casos de moderação são mantidos. Continuar?',

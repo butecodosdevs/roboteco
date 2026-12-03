@@ -28,10 +28,25 @@ function interpolate(text: string, vars?: Vars): string {
   );
 }
 
+/** Renders `{/path}` in a message, where `path` is a command's `en-US` name, e.g. `antiraid unlock`. */
+export type CommandRenderer = (path: string, locale: string) => string;
+
+// A framework registry, like core's panel gateway: core builds the mentions, and core imports i18n,
+// so it registers the renderer here at boot instead of i18n importing core.
+let renderCommand: CommandRenderer = (path) => `/${path}`;
+
+export function setCommandRenderer(next: CommandRenderer): void {
+  renderCommand = next;
+}
+
 export function t(locale: Locale | string, key: MessageKey, vars?: Vars): string {
-  const messages = locales[locale as Locale] ?? locales[defaultLocale] ?? enUS;
+  const known = locales[locale as Locale] ? locale : defaultLocale;
+  const messages = locales[known as Locale] ?? enUS;
   const text = lookup(messages, key) ?? lookup(enUS, key) ?? key;
-  return interpolate(text, vars);
+  const withCommands = text.replace(/\{\/([a-z0-9_ -]+)\}/g, (_, path: string) =>
+    renderCommand(path, known),
+  );
+  return interpolate(withCommands, vars);
 }
 
 export function translator(locale: Locale | string) {

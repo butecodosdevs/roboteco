@@ -86,7 +86,6 @@ export class StarboardService {
     const tr = translator(message.guild.preferredLocale);
     const image = message.attachments.find((a) => a.contentType?.startsWith('image/'));
     const embed = new EmbedBuilder()
-      .setColor(0xf1c40f)
       .setAuthor({ name: message.author.tag, iconURL: message.author.displayAvatarURL() })
       .setTimestamp(message.createdAt);
     if (message.content) embed.setDescription(message.content.slice(0, 4096));

@@ -7,6 +7,7 @@ Each concept page has the same shape: **what it is**, **what it's for**, **how i
 - [Getting started](getting-started.md): requirements, Discord app setup, environment variables, scripts.
 - [Architecture](architecture.md): how the pieces fit, and what happens on a slash command.
 - [Running in production](operations/production.md): Docker image, releases, logs, Sentry, health, backups, data lifecycle.
+- [Design system](../design/README.md): colors, type, components and the staff dashboard mockup the panel follows.
 
 ## Concepts
 
