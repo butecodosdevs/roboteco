@@ -18,7 +18,7 @@ export const giveawaysEnUS = {
     noWinners: 'No valid entries.',
     entries: '{count} entries',
     host: 'Hosted by {host}',
-    footer: 'Giveaway #{id} · {winners} winner(s)',
+    footer: 'Giveaway #{id}, {winners} winner(s)',
     enter: 'Enter',
   },
   announce: 'Congratulations {winners}! You won **{prize}**.',

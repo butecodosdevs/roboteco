@@ -19,6 +19,6 @@ export const feedsPtBR: Messages['feeds'] = {
     notFound: 'O feed #{id} não existe.',
     none: 'Nenhum feed ainda. Adicione um com {/feeds add}.',
     listTitle: 'Feeds seguidos',
-    line: '**#{id}** · {title} · {channel}',
+    line: '**#{id}** {title} em {channel}',
   },
 };

@@ -14,7 +14,7 @@ export const suggestionsPtBR: Messages['suggestions'] = {
   },
   status: { pending: 'Aberta', approved: 'Aprovada', denied: 'Recusada' },
   embed: {
-    footer: 'Sugestão #{id} · {status}',
+    footer: 'Sugestão #{id}: {status}',
     decision: 'Decisão de {moderator}',
     noReason: 'Nenhum motivo informado',
   },

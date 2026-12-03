@@ -45,6 +45,7 @@ export class TagsModule implements OnGuildRemove, OnUserErase {
 | reminders | reminders set in the server, and their jobs | their reminders, and their jobs |
 | roles, starboard | their tables | — |
 | moderation | all cases | — (cases are kept as server records) |
+| logs | "See changes" details | details that name the member (a member permission overwrite); the rest are server records, deleted after 30 days |
 | honeypot | its in-memory cache | — |
 
 ## Verified

@@ -20,7 +20,7 @@ export const giveawaysPtBR: Messages['giveaways'] = {
     noWinners: 'Nenhuma participação válida.',
     entries: '{count} participações',
     host: 'Organizado por {host}',
-    footer: 'Sorteio #{id} · {winners} vencedor(es)',
+    footer: 'Sorteio #{id}, {winners} vencedor(es)',
     enter: 'Participar',
   },
   announce: 'Parabéns {winners}! Vocês ganharam **{prize}**.',

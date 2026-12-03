@@ -1,6 +1,7 @@
 import type { Client, Guild } from 'discord.js';
 import { inject, Job } from '@/core';
 import { t } from '@/i18n';
+import { cardEdit } from '@/lib/card';
 import { renderGiveaway } from '../components/enter.button';
 import { type Giveaway, GiveawaysService } from '../giveaways.service';
 
@@ -24,7 +25,10 @@ export async function finishGiveaway(
   if (giveaway.messageId) {
     const message = await channel.messages.fetch(giveaway.messageId).catch(() => null);
     await message
-      ?.edit(renderGiveaway(guild, finished, await giveaways.entryCount(giveaway.id)))
+      ?.edit({
+        ...cardEdit(renderGiveaway(guild, finished, await giveaways.entryCount(giveaway.id))),
+        allowedMentions: { parse: [] },
+      })
       .catch(() => undefined);
   }
   const locale = guild.preferredLocale;

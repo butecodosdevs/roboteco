@@ -5,7 +5,7 @@
 The project layout is checked by the linter. `pnpm lint` runs three checkers after Biome's normal rules:
 - **Per file**: Biome, using `biome-plugins/structure.grit`. Results also show in the editor.
 - **Across files**: `scripts/lint-structure.ts`, also available as `pnpm lint:structure`.
-- **Command names in text**: `scripts/lint-command-refs.ts` (`pnpm lint:commands`) loads the real command definitions and fails on a command name typed into a string instead of `{/path}` ([i18n](i18n.md#commands-in-messages)).
+- **Bot text**: `scripts/lint-text.ts` (`pnpm lint:text`) checks every string in `src/`. It loads the real command definitions and fails on a command name typed into a string instead of `{/path}` ([commands in messages](i18n.md#commands-in-messages)), and on layout symbols such as `→`, `·` and `•` ([text style](i18n.md#text-style)).
 
 Each one fails the run with a `path:line` message.
 
@@ -59,7 +59,8 @@ They are caught before review, by people and AI agents alike.
 
 **Style**
 
-- Embeds have no color: `.setColor(...)`, and a `color` key written into `new EmbedBuilder({ ... })` or `EmbedBuilder.from({ ... })`, are errors ([embeds](commands.md#embeds)).
+- Boxed messages are cards: `new EmbedBuilder(...)` and `EmbedBuilder.from(...)` are errors; use `cardMessage` / `cardEdit` from `@/lib/card` ([cards](commands.md#cards)).
+- Cards have no accent color: `.setAccentColor(...)` and an `accent_color` key are errors.
 
 The cross-file checker reads imports and decorator lists from the text, so keep files formatted with `pnpm format`.
 

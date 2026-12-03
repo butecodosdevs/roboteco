@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { type GuildInteraction, inject, Subcommand } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { FeedsService } from '../../feeds.service';
 
 @Subcommand(localize(new SlashCommandSubcommandBuilder(), 'feeds.list'))
@@ -16,8 +17,9 @@ export class ListSubcommand {
         flags: MessageFlags.Ephemeral,
       });
     }
-    const embed = new EmbedBuilder().setTitle(tr('feeds.replies.listTitle')).setDescription(
-      feeds
+    const card: Card = {
+      title: tr('feeds.replies.listTitle'),
+      description: feeds
         .map((feed) =>
           tr('feeds.replies.line', {
             id: feed.id,
@@ -26,7 +28,7 @@ export class ListSubcommand {
           }),
         )
         .join('\n'),
-    );
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    };
+    return interaction.reply(cardMessage(card, { ephemeral: true }));
   }
 }

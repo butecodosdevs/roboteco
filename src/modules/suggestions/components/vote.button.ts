@@ -1,40 +1,35 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  EmbedBuilder,
-  type Guild,
-  type MessageCreateOptions,
-} from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type Guild } from 'discord.js';
 import { Button, customId, type GuildButtonInteraction, inject } from '@/core';
 import { translator } from '@/i18n';
+import { type Card, cardEdit } from '@/lib/card';
 import { type Suggestion, SuggestionsService, type Votes } from '../suggestions.service';
 
-// Shown next to the status word: embeds carry no color to tell the states apart.
+// Shown next to the status word: cards carry no color to tell the states apart.
 const statusEmojis = { pending: '⏳', approved: '✅', denied: '❌' } as const;
 
 export async function renderSuggestion(
   guild: Guild,
   suggestion: Suggestion,
   votes: Votes,
-): Promise<Pick<MessageCreateOptions, 'embeds' | 'components'>> {
+): Promise<Card> {
   const tr = translator(guild.preferredLocale);
   const author = await guild.client.users.fetch(suggestion.authorId).catch(() => null);
-  const embed = new EmbedBuilder()
-    .setDescription(suggestion.content)
-    .setFooter({
-      text: tr('suggestions.embed.footer', {
-        id: suggestion.id,
-        status: `${statusEmojis[suggestion.status]} ${tr(`suggestions.status.${suggestion.status}`)}`,
-      }),
-    })
-    .setTimestamp(suggestion.createdAt);
-  if (author) embed.setAuthor({ name: author.tag, iconURL: author.displayAvatarURL() });
+  const card: Card = {
+    description: suggestion.content,
+    footer: tr('suggestions.embed.footer', {
+      id: suggestion.id,
+      status: `${statusEmojis[suggestion.status]} ${tr(`suggestions.status.${suggestion.status}`)}`,
+    }),
+    timestamp: suggestion.createdAt,
+  };
+  if (author) Object.assign(card, { author: author.tag, authorIcon: author.displayAvatarURL() });
   if (suggestion.decidedBy) {
-    embed.addFields({
-      name: tr('suggestions.embed.decision', { moderator: `<@${suggestion.decidedBy}>` }),
-      value: suggestion.decisionReason ?? tr('suggestions.embed.noReason'),
-    });
+    card.fields = [
+      {
+        name: tr('suggestions.embed.decision', { moderator: `<@${suggestion.decidedBy}>` }),
+        value: suggestion.decisionReason ?? tr('suggestions.embed.noReason'),
+      },
+    ];
   }
 
   const open = suggestion.status === 'pending';
@@ -52,7 +47,8 @@ export async function renderSuggestion(
       .setLabel(String(votes.down))
       .setDisabled(!open),
   );
-  return { embeds: [embed], components: [row] };
+  card.rows = [row];
+  return card;
 }
 
 @Button('suggestions.vote')
@@ -69,6 +65,9 @@ export class VoteButton {
       interaction.user.id,
       direction === 'up' ? 1 : -1,
     );
-    return interaction.update(await renderSuggestion(interaction.guild, suggestion, votes));
+    return interaction.update({
+      ...cardEdit(await renderSuggestion(interaction.guild, suggestion, votes)),
+      allowedMentions: { parse: [] },
+    });
   }
 }

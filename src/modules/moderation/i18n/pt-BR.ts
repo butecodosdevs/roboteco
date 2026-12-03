@@ -43,7 +43,7 @@ export const moderationPtBR: Messages['moderation'] = {
       name: 'apagar_mensagens',
       description: 'Quanto das mensagens recentes do usuário apagar',
     },
-    count: { name: 'quantidade', description: 'Quantas mensagens verificar e apagar (1–100)' },
+    count: { name: 'quantidade', description: 'Quantas mensagens verificar e apagar (1 a 100)' },
     purgeUser: { name: 'usuario', description: 'Apagar só as mensagens deste usuário' },
     caseNumber: { name: 'caso', description: 'Número do caso' },
     newReason: { name: 'motivo', description: 'O novo motivo' },
@@ -151,7 +151,7 @@ export const moderationPtBR: Messages['moderation'] = {
     no: 'não',
   },
   log: {
-    caseTitle: 'Caso #{case} · {action}',
+    caseTitle: 'Caso #{case}: {action}',
     user: 'Usuário',
     moderator: 'Moderador',
     reason: 'Motivo',
