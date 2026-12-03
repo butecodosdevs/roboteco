@@ -7,7 +7,7 @@ export const starboardEnUS = {
     threshold: { name: 'threshold', description: 'Stars needed (default 3)' },
   },
   post: {
-    header: '⭐ **{count}** · {channel}',
+    header: '⭐ **{count}** in {channel}',
     jump: 'Jump to message',
   },
   replies: {

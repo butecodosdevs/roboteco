@@ -30,6 +30,7 @@ export const safetyEnUS = {
     author: '**Author:** {user} ({id})',
     channel: '**Channel:** {channel}',
     finding: '`{target}`: {source} ({detail})',
+    redirectsTo: ' (redirects to {url})',
     recheck: 'Found when the message was checked again after posting.',
     notDeleted: '⚠️ I could not delete the message. Give me Manage Messages in that channel.',
     timedOut: 'The author was timed out for {minutes} minutes.',

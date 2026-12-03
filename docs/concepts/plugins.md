@@ -194,8 +194,9 @@ The bot checks at load time that a plugin exports what its manifest needs: `hand
 
 Discord's limits are checked:
 - **Messages:** 2000-character content, up to 10 embeds (6000 characters each).
-- **Embed color is ignored.** The bot's embeds are ghost-themed ([embeds](commands.md#embeds)), so a plugin's `color` is accepted and dropped. The Rust SDK marks `Embed::color` as deprecated, and the Go SDK's `Embed.Color` says the same.
+- **Embeds become cards.** A plugin's embeds are shown as the bot's cards ([cards](commands.md#cards)), and every plugin message is sent as Components V2 so a later update never has to switch formats. `color` and the footer icon are accepted and dropped; the rest of `Embed` maps onto the card. The Rust SDK marks `Embed::color` as deprecated, and the Go SDK's `Embed.Color` says the same.
 - **Components:** up to 5 rows. A row holds up to 5 buttons (`primary`, `secondary`, `success`, `danger`, or `link` with a `url`) or one select menu (`string` with up to 25 options, or `user`, `role`, `channel`).
+- **The whole message** fits in 40 components and 4000 characters of text, which the schema can't check alone. A card counts 1 for its box, 1 per text block (title and description share one, fields and footer another), 2 for a thumbnail (it sits in a section beside the text) and 1 for an image. A row counts 1 plus 1 per button or select, and `content` is 1 more. A titled card with a thumbnail and an image is 5, so 8 of them fill a message. Text past 4000 characters is cut, longest part first. Past 40 components nothing is sent: an answer to a command or click tells the member the plugin sent a response the bot could not use (and logs why), and `discord.messages.send` or `edit` returns the error `too_large`.
 - **Ids:** component ids are the plugin's own, up to 60 characters of `[A-Za-z0-9_:.-]`. The bot prefixes them with the plugin's id (`plg:<plugin>:<id>`) and routes clicks back to the plugin that made them.
 - **Mentions** in anything a plugin posts never ping.
 

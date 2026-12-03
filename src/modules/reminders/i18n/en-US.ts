@@ -16,7 +16,7 @@ export const remindersEnUS = {
     tooMany: 'You can have at most {max} reminders.',
     none: 'You have no reminders.',
     listTitle: 'Your reminders',
-    line: '**#{id}** · {when} · {text}',
+    line: '**#{id}** {when}: {text}',
     cancelled: 'Reminder #{id} cancelled.',
     notFound: 'Reminder #{id} does not exist.',
   },

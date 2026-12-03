@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { Command, type GuildInteraction, inject } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { LevelsService, levelFor } from '../../levels.service';
 
 @Command({
@@ -25,14 +26,16 @@ export class RankCommand {
     }
     const { level, current, needed } = levelFor(row.xp);
     const position = await this.levels.position(interaction.guildId, row.xp);
-    const embed = new EmbedBuilder()
-      .setAuthor({ name: user.tag, iconURL: user.displayAvatarURL() })
-      .addFields(
-        { name: tr('levels.card.level'), value: String(level), inline: true },
-        { name: tr('levels.card.xp'), value: String(row.xp), inline: true },
-        { name: tr('levels.card.rank'), value: `#${position}`, inline: true },
-      )
-      .setFooter({ text: tr('levels.card.progress', { current, needed, next: level + 1 }) });
-    return interaction.reply({ embeds: [embed] });
+    const card: Card = {
+      author: user.tag,
+      authorIcon: user.displayAvatarURL(),
+      fields: [
+        { name: tr('levels.card.level'), value: String(level) },
+        { name: tr('levels.card.xp'), value: String(row.xp) },
+        { name: tr('levels.card.rank'), value: `#${position}` },
+      ],
+      footer: tr('levels.card.progress', { current, needed, next: level + 1 }),
+    };
+    return interaction.reply(cardMessage(card));
   }
 }

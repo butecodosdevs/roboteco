@@ -1,6 +1,7 @@
 import { ChannelType, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { type GuildInteraction, inject, Subcommand, schedule } from '@/core';
 import { localize, translator } from '@/i18n';
+import { cardMessage } from '@/lib/card';
 import { parseDuration } from '@/lib/duration';
 import { renderGiveaway } from '../../components/enter.button';
 import { GiveawaysService } from '../../giveaways.service';
@@ -52,7 +53,10 @@ export class StartSubcommand {
       endsAt: new Date(Date.now() + seconds * 1000),
     });
     const message = await channel
-      .send({ ...renderGiveaway(interaction.guild, giveaway, 0), allowedMentions: { parse: [] } })
+      .send({
+        ...cardMessage(renderGiveaway(interaction.guild, giveaway, 0)),
+        allowedMentions: { parse: [] },
+      })
       .catch(() => null);
     if (!message) {
       await this.giveaways.remove(giveaway.id);

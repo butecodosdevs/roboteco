@@ -31,9 +31,9 @@ export const dropsPtBR: Messages['drops'] = {
     notConfigured: 'Os drops não estão ativos em {channel}.',
     none: 'Nenhum canal tem drops ainda.',
     listTitle: 'Canais com drops',
-    line: '{channel} · a cada {every} mensagens · {xp} XP · {progress}/{every} contadas até agora',
+    line: '{channel}, a cada {every} mensagens, {xp} XP, {progress}/{every} contadas até agora',
     topTitle: 'Quem mais ganhou airdrops',
-    topLine: '**{position}.** {user} · {claims} vitórias · {xp} XP',
+    topLine: '**{position}.** {user}, {claims} vitórias, {xp} XP',
     noClaims: 'Ninguém ganhou um airdrop ainda.',
   },
 };

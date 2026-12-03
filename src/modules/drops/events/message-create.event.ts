@@ -1,5 +1,6 @@
 import { Events, type Message } from 'discord.js';
 import { inject, On, schedule } from '@/core';
+import { cardMessage } from '@/lib/card';
 import { DropsService, dropEmoji } from '../drops.service';
 import { DrawDropJob, renderOpenDrop } from '../jobs/draw-drop.job';
 
@@ -14,7 +15,7 @@ export class MessageCreateEvent {
 
     const drawAt = new Date(Date.now() + config.lifetimeSeconds * 1000);
     const posted = await message.channel
-      .send(renderOpenDrop(message.guild.preferredLocale, config, drawAt))
+      .send(cardMessage(renderOpenDrop(message.guild.preferredLocale, config, drawAt)))
       .catch(() => null);
     if (!posted) return;
     await this.drops.open(

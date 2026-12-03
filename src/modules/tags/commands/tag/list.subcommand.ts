@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { type GuildInteraction, inject, Subcommand } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { TagsService } from '../../tags.service';
 
 @Subcommand(localize(new SlashCommandSubcommandBuilder(), 'tags.list'))
@@ -16,14 +17,13 @@ export class ListSubcommand {
         flags: MessageFlags.Ephemeral,
       });
     }
-    const embed = new EmbedBuilder()
-      .setTitle(tr('tags.replies.listTitle', { count: names.length }))
-      .setDescription(
-        names
-          .map((name) => `\`${name}\``)
-          .join(', ')
-          .slice(0, 4096),
-      );
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    const card: Card = {
+      title: tr('tags.replies.listTitle', { count: names.length }),
+      description: names
+        .map((name) => `\`${name}\``)
+        .join(', ')
+        .slice(0, 4096),
+    };
+    return interaction.reply(cardMessage(card, { ephemeral: true }));
   }
 }

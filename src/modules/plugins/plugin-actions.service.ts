@@ -69,7 +69,7 @@ export class PluginActionsService {
     const channel = await this.textChannel(guild, input.channelId);
     const message = await channel.messages.fetch(input.messageId).catch(() => null);
     if (!message) throw new CapabilityError('not_found', 'that message no longer exists');
-    await message.edit(this.render.message(scope.pluginId, input));
+    await message.edit(this.render.message(scope.pluginId, input, { edit: true }));
     return { messageId: message.id, channelId: channel.id };
   }
 

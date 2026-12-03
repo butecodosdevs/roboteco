@@ -1,6 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { type CommandNode, commandPaths, findProblems, stringLiterals } from './command-refs';
+import {
+  type CommandNode,
+  commandPaths,
+  findCommandNames,
+  findLayoutSymbols,
+  stringLiterals,
+} from './text-rules';
 
 // `src/config.ts` validates the environment at import. Nothing here connects to anything, so the
 // same placeholders CI uses let `pnpm lint` run without a `.env`.
@@ -33,17 +39,18 @@ function* files(dir: string): Generator<string> {
 let count = 0;
 for (const file of files(join(root, 'src'))) {
   for (const literal of stringLiterals(readFileSync(file, 'utf8'))) {
-    for (const message of findProblems(literal.text, paths)) {
+    for (const message of [
+      ...findCommandNames(literal.text, paths),
+      ...findLayoutSymbols(literal.text),
+    ]) {
       count++;
       console.error(`${relative(root, file)}:${literal.line}: ${message}`);
     }
   }
 }
 if (count > 0) {
-  console.error(
-    `\n${count} typed command name(s). See docs/concepts/i18n.md#commands-in-messages.`,
-  );
+  console.error(`\n${count} problem(s) in bot text. See docs/concepts/i18n.md#text-style.`);
   process.exit(1);
 }
-console.log(`Command references OK (${paths.canonical.size} command paths).`);
+console.log(`Bot text OK (${paths.canonical.size} command paths checked).`);
 process.exit(0);

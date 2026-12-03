@@ -17,7 +17,7 @@ export const remindersPtBR: Messages['reminders'] = {
     tooMany: 'Você pode ter no máximo {max} lembretes.',
     none: 'Você não tem lembretes.',
     listTitle: 'Seus lembretes',
-    line: '**#{id}** · {when} · {text}',
+    line: '**#{id}** {when}: {text}',
     cancelled: 'Lembrete #{id} cancelado.',
     notFound: 'O lembrete #{id} não existe.',
   },

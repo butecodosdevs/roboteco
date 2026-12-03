@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { type GuildInteraction, Subcommand } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 
 @Subcommand(localize(new SlashCommandSubcommandBuilder(), 'automod.list'))
 export class ListSubcommand {
@@ -12,9 +13,16 @@ export class ListSubcommand {
         content: tr('automod.replies.none'),
         flags: MessageFlags.Ephemeral,
       });
-    const embed = new EmbedBuilder()
-      .setTitle(tr('automod.replies.listTitle'))
-      .setDescription(rules.map((rule) => `${rule.enabled ? '🟢' : '⚪'} ${rule.name}`).join('\n'));
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    const card: Card = {
+      title: tr('automod.replies.listTitle'),
+      description: rules
+        .map((rule) =>
+          tr(rule.enabled ? 'automod.replies.ruleOn' : 'automod.replies.ruleOff', {
+            name: rule.name,
+          }),
+        )
+        .join('\n'),
+    };
+    return interaction.reply(cardMessage(card, { ephemeral: true }));
   }
 }

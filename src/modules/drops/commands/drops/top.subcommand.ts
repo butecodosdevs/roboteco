@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { type GuildInteraction, inject, Subcommand } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { DropsService } from '../../drops.service';
 
 @Subcommand(localize(new SlashCommandSubcommandBuilder(), 'drops.top'))
@@ -16,8 +17,9 @@ export class TopSubcommand {
         flags: MessageFlags.Ephemeral,
       });
     }
-    const embed = new EmbedBuilder().setTitle(tr('drops.replies.topTitle')).setDescription(
-      rows
+    const card: Card = {
+      title: tr('drops.replies.topTitle'),
+      description: rows
         .map((row, index) =>
           tr('drops.replies.topLine', {
             position: index + 1,
@@ -27,7 +29,7 @@ export class TopSubcommand {
           }),
         )
         .join('\n'),
-    );
-    return interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } });
+    };
+    return interaction.reply({ ...cardMessage(card), allowedMentions: { parse: [] } });
   }
 }

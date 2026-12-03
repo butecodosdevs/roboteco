@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import type { EmbedBuilder } from 'discord.js';
 import '@/app.module';
 import { closeCache } from '@/cache';
 import { inject } from '@/core';
 import { closeDb } from '@/db';
 import { t } from '@/i18n';
+import { type Card, cardEdit, cardMessage } from '@/lib/card';
 import { renderDrawnDrop, renderOpenDrop } from '@/modules/drops/jobs/draw-drop.job';
 import { renderGiveaway } from '@/modules/giveaways/components/enter.button';
 import type { CaseAction } from '@/modules/moderation/cases.service';
 import { ModLogService } from '@/modules/moderation/mod-log.service';
 import { renderReport } from '@/modules/reports/components/report-action.button';
 import { renderSuggestion } from '@/modules/suggestions/components/vote.button';
+import { cardText, containers, isComponentsV2 } from '../card-text';
 
-// Embeds are ghost-themed: no color. Where the color used to tell states apart, each state has to
-// be readable in the text instead, and no two states may read the same.
+// Cards are Components V2 containers with no accent color. Where a color used to tell states
+// apart, each state has to be readable in the text instead, and no two states may read the same.
 
 after(async () => {
   await closeDb();
@@ -30,42 +31,33 @@ const guildIn = (locale: string) =>
     client: { users: { fetch: async () => null } },
   }) as any;
 
-function text(embed: EmbedBuilder | { toJSON(): unknown }): string {
-  const data = embed.toJSON() as Record<string, any>;
-  return [
-    data.title,
-    data.description,
-    data.footer?.text,
-    ...(data.fields ?? []).flatMap((f: { name: string; value: string }) => [f.name, f.value]),
-  ]
-    .filter(Boolean)
-    .join('\n');
-}
+function assertStates(rendered: Map<string, Card>, word: (state: string) => string) {
+  const texts = new Set<string>();
+  for (const [state, card] of rendered) {
+    const sent = cardMessage(card);
+    assert.ok(isComponentsV2(sent), `${state} is sent as Components V2`);
+    const [box, ...rest] = containers(sent);
+    assert.ok(box && rest.length === 0, `${state} is one container`);
+    assert.equal(box.accent_color ?? undefined, undefined, `${state} has no accent color`);
+    const text = cardText(sent);
+    assert.ok(text.includes(word(state)), `${state} says so in the text`);
+    texts.add(text);
 
-function colorOf(embed: { toJSON(): unknown }): unknown {
-  return (embed.toJSON() as { color?: number }).color;
-}
-
-function assertStates(
-  rendered: Map<string, { toJSON(): unknown }>,
-  word: (state: string) => string,
-) {
-  for (const [state, embed] of rendered) {
-    assert.equal(colorOf(embed), undefined, `${state} has no color`);
-    assert.ok(text(embed).includes(word(state)), `${state} says so in the text`);
+    // Editing an older classic message into this card has to clear what that format had.
+    const edit = cardEdit(card);
+    assert.ok(isComponentsV2(edit) && edit.content === null && edit.embeds.length === 0);
   }
-  const texts = new Set([...rendered.values()].map(text));
   assert.equal(texts.size, rendered.size, 'no two states read the same');
 }
 
 for (const locale of locales) {
-  test(`a moderation case names its action, with no color (${locale})`, () => {
+  test(`a moderation case names its action, in a card with no accent color (${locale})`, () => {
     const logs = inject(ModLogService);
     const actions: CaseAction[] = ['warn', 'timeout', 'untimeout', 'kick', 'ban', 'unban'];
     const rendered = new Map(
       actions.map((action) => [
         action,
-        logs.caseEmbed(locale, {
+        logs.caseCard(locale, {
           id: 1,
           guildId: 'g1',
           number: 7,
@@ -86,11 +78,11 @@ for (const locale of locales) {
 
 for (const locale of locales) {
   const guild = guildIn(locale);
-  test(`a suggestion shows whether it is open, approved or denied, with no color (${locale})`, async () => {
+  test(`a suggestion shows whether it is open, approved or denied, in a card with no accent color (${locale})`, async () => {
     const states = ['pending', 'approved', 'denied'] as const;
-    const rendered = new Map<string, EmbedBuilder>();
+    const rendered = new Map<string, Card>();
     for (const status of states) {
-      const { embeds } = await renderSuggestion(
+      const card = await renderSuggestion(
         guild,
         {
           id: 3,
@@ -106,7 +98,7 @@ for (const locale of locales) {
         },
         { up: 1, down: 0 },
       );
-      rendered.set(status, embeds?.[0] as EmbedBuilder);
+      rendered.set(status, card);
     }
     assertStates(rendered, (status) =>
       t(locale, `suggestions.status.${status as (typeof states)[number]}`),
@@ -116,7 +108,7 @@ for (const locale of locales) {
 
 for (const locale of locales) {
   const guild = guildIn(locale);
-  test(`a report shows whether it is open, resolved or dismissed, with no color (${locale})`, () => {
+  test(`a report shows whether it is open, resolved or dismissed, in a card with no accent color (${locale})`, () => {
     const states = ['open', 'resolved', 'dismissed'] as const;
     const rendered = new Map(
       states.map((status) => [
@@ -133,7 +125,7 @@ for (const locale of locales) {
           status,
           handledBy: status === 'open' ? null : 'm1',
           createdAt: new Date(0),
-        }).embeds?.[0] as EmbedBuilder,
+        }),
       ]),
     );
     assertStates(rendered, (status) =>
@@ -144,7 +136,7 @@ for (const locale of locales) {
 
 for (const locale of locales) {
   const guild = guildIn(locale);
-  test(`a giveaway reads differently once it ended, with no color (${locale})`, () => {
+  test(`a giveaway reads differently once it ended, in a card with no accent color (${locale})`, () => {
     const base = {
       id: 9,
       guildId: 'g1',
@@ -159,11 +151,8 @@ for (const locale of locales) {
       createdAt: new Date(0),
     };
     const rendered = new Map([
-      ['running', renderGiveaway(guild, { ...base, endedAt: null }, 3).embeds?.[0] as EmbedBuilder],
-      [
-        'ended',
-        renderGiveaway(guild, { ...base, endedAt: new Date(0) }, 3).embeds?.[0] as EmbedBuilder,
-      ],
+      ['running', renderGiveaway(guild, { ...base, endedAt: null }, 3)],
+      ['ended', renderGiveaway(guild, { ...base, endedAt: new Date(0) }, 3)],
     ]);
     // The running and ended lines carry a relative time, so match the text around `{when}`.
     assertStates(
@@ -175,14 +164,11 @@ for (const locale of locales) {
 }
 
 for (const locale of locales) {
-  test(`an airdrop reads differently once it was drawn, with no color (${locale})`, () => {
-    const open = renderOpenDrop(locale, { xp: 50, winners: 1 }, new Date(0)).embeds?.[0];
-    const drawn = renderDrawnDrop(locale, { winnerIds: ['u1'], xp: 50, entrants: 2 }).embeds?.[0];
-    const empty = renderDrawnDrop(locale, { winnerIds: [], xp: 50, entrants: 0 }).embeds?.[0];
+  test(`an airdrop reads differently once it was drawn, in a card with no accent color (${locale})`, () => {
     const rendered = new Map([
-      ['open', open as EmbedBuilder],
-      ['drawn', drawn as EmbedBuilder],
-      ['empty', empty as EmbedBuilder],
+      ['open', renderOpenDrop(locale, { xp: 50, winners: 1 }, new Date(0))],
+      ['drawn', renderDrawnDrop(locale, { winnerIds: ['u1'], xp: 50, entrants: 2 })],
+      ['empty', renderDrawnDrop(locale, { winnerIds: [], xp: 50, entrants: 0 })],
     ]);
     assertStates(rendered, (state) =>
       state === 'drawn'
