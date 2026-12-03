@@ -4,7 +4,7 @@ import { PageHead, Skeleton } from './components';
 import { browserLang, initials, LANGS, nf, pl, storedLang } from './format';
 import type { Dict, Lang } from './i18n';
 import { createI18n } from './i18n/t';
-import { Icon } from './icons';
+import { DiscordMark, Icon } from './icons';
 import { AboutPage } from './pages/about';
 import { ModerationPage } from './pages/moderation';
 import { OverviewPage } from './pages/overview';
@@ -504,15 +504,20 @@ export function App() {
         <div className="auth-card">
           <div className="auth-mark" />
           <h1>{t('login.title')}</h1>
-          <p>
-            {login || t('login.sub')}
-            {hint ? ` ${hint}` : ''}
-          </p>
+          <p className="auth-sub">{t('login.sub')}</p>
+          {login || hint ? (
+            <p className="auth-note" role="status">
+              <Icon name="alert" size={16} />
+              <span>{[login, hint].filter(Boolean).join(' ')}</span>
+            </p>
+          ) : null}
           <button type="button" className="btn pri lg" disabled={!auth?.ready} onClick={signIn}>
+            <DiscordMark />
             {t('login.discord')}
           </button>
-          {langSelect}
+          <p className="auth-who">{t('login.who')}</p>
         </div>
+        {langSelect}
       </div>
     );
   }
@@ -557,6 +562,7 @@ export function App() {
 
   // A script's token has no person behind it, so the bot stands in.
   const me = auth?.user ?? (meta?.bot && { name: meta.bot.tag, image: meta.bot.avatar });
+  const admin = auth?.level === 'admin';
   const ofGuild = moderation && moderation.guild === guild ? moderation : null;
   let body: ReactNode;
   if (
@@ -595,6 +601,7 @@ export function App() {
             usage={usage}
             error={pluginError}
             busy={busy}
+            canEdit={admin}
             onToggle={togglePlugin}
             onRefresh={refreshPlugins}
             onToggleCommand={toggleCommand}
@@ -609,6 +616,7 @@ export function App() {
             builtins={builtins}
             usage={usage}
             busy={busy}
+            canEdit={admin}
             onToggleCommand={toggleCommand}
             onRefresh={refreshCommands}
             t={t}
@@ -651,10 +659,10 @@ export function App() {
         </div>
 
         <nav className="nav">
-          {NAV.map((item, index) => (
+          {NAV.filter((item) => admin || item.view !== 'settings').map((item, index, shown) => (
             <span key={item.view}>
               {item.group === 'server' && index === 0 ? <i>{t('nav.server')}</i> : null}
-              {item.group === 'platform' && NAV[index - 1]?.group === 'server' ? (
+              {item.group === 'platform' && shown[index - 1]?.group === 'server' ? (
                 <i>{t('nav.platform')}</i>
               ) : null}
               <a

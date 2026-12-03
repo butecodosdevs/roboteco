@@ -1990,3 +1990,71 @@ select:focus-visible {
     display: none;
   }
 }
+
+/* ---------- Sign in ---------- */
+
+.auth {
+  grid-template-rows: 1fr auto;
+  gap: 24px;
+  min-height: 100dvh;
+}
+.auth-card {
+  max-width: 400px;
+  gap: 0;
+  justify-items: center;
+  padding: 40px 32px 32px;
+  border-radius: 16px;
+  text-align: center;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.12);
+}
+.auth-mark {
+  width: 80px;
+  height: 80px;
+  margin: 0 0 24px;
+  border-radius: 20px;
+}
+.auth h1 {
+  font-size: 24px;
+  line-height: 32px;
+}
+.auth .auth-sub {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  text-wrap: balance;
+}
+.auth .auth-note {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-top: 24px;
+  padding: 12px;
+  border-radius: var(--r-md);
+  background: var(--amber-soft);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+}
+.auth-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--amber);
+}
+.auth .btn.lg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin-top: 24px;
+  border-radius: var(--r-md);
+}
+.auth .auth-who {
+  margin-top: 16px;
+  line-height: 16px;
+}
+.auth .lang {
+  justify-self: center;
+  margin: 0;
+}

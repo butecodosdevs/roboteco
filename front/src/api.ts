@@ -26,6 +26,7 @@ export const ERROR_KEYS: Record<string, string> = {
   missing_plugin: 'err.missingPlugin',
   plugin_removal_is_a_repository_edit: 'err.removeInRepo',
   internal: 'err.internal',
+  admin_only: 'err.adminOnly',
   read_only_setting: 'err.readOnlySetting',
   invalid_body: 'err.invalidBody',
 };

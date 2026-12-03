@@ -9,6 +9,8 @@ interface Props {
   usage: Usage | null;
   error: string | null;
   busy: Record<string, boolean>;
+  /** Moderators see the page, administrators change it. */
+  canEdit: boolean;
   onToggle: (id: string, next: boolean) => void;
   onRefresh: () => void;
   onToggleCommand: (scope: string, code: string, next: boolean) => void;
@@ -163,6 +165,7 @@ function PluginCard({
   p,
   lang,
   busy,
+  canEdit,
   onToggle,
   onToggleCommand,
   t,
@@ -170,6 +173,7 @@ function PluginCard({
   p: Plugin;
   lang: Lang;
   busy: Record<string, boolean>;
+  canEdit: boolean;
   onToggle: Props['onToggle'];
   onToggleCommand: Props['onToggleCommand'];
   t: Props['t'];
@@ -205,14 +209,16 @@ function PluginCard({
             {pl(p.uses, lang, 'unit.use1', 'unit.useN', t)}
           </span>
           {off ? <span className="tag">{t('plug.offN', { n: off })}</span> : null}
-          <button
-            type="button"
-            className="btn sm"
-            disabled={Boolean(busy[p.id])}
-            onClick={() => onToggle(p.id, !p.enabled)}
-          >
-            {p.enabled ? t('plug.deactivate') : t('plug.activate')}
-          </button>
+          {canEdit ? (
+            <button
+              type="button"
+              className="btn sm"
+              disabled={Boolean(busy[p.id])}
+              onClick={() => onToggle(p.id, !p.enabled)}
+            >
+              {p.enabled ? t('plug.deactivate') : t('plug.activate')}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -235,7 +241,7 @@ function PluginCard({
                 key={cmd.code}
                 cmd={cmd}
                 scope={p.id}
-                busy={Boolean(busy[`${p.id}:${cmd.code}`])}
+                busy={!canEdit || Boolean(busy[`${p.id}:${cmd.code}`])}
                 onToggle={onToggleCommand}
                 t={t}
               />
@@ -275,6 +281,7 @@ export function PluginsPage({
   usage,
   error,
   busy,
+  canEdit,
   onToggle,
   onRefresh,
   onToggleCommand,
@@ -283,11 +290,13 @@ export function PluginsPage({
   const head = (
     <PageHead
       title={t('pl.title')}
-      lede={t('pl.lede')}
+      lede={canEdit ? t('pl.lede') : t('role.readonly')}
       actions={
-        <button type="button" className="btn" onClick={onRefresh}>
-          {t('btn.reload')}
-        </button>
+        canEdit ? (
+          <button type="button" className="btn" onClick={onRefresh}>
+            {t('btn.reload')}
+          </button>
+        ) : undefined
       }
     />
   );
@@ -315,6 +324,7 @@ export function PluginsPage({
               p={p}
               lang={lang}
               busy={busy}
+              canEdit={canEdit}
               onToggle={onToggle}
               onToggleCommand={onToggleCommand}
               t={t}
@@ -551,12 +561,14 @@ function BuiltinCard({
   group,
   lang,
   busy,
+  canEdit,
   onToggleCommand,
   t,
 }: {
   group: BuiltinGroup;
   lang: Lang;
   busy: Record<string, boolean> | undefined;
+  canEdit: boolean;
   onToggleCommand: Props['onToggleCommand'];
   t: Props['t'];
 }) {
@@ -594,7 +606,7 @@ function BuiltinCard({
               key={cmd.code}
               cmd={cmd}
               scope="builtin"
-              busy={Boolean(busy?.[`builtin:${cmd.code}`])}
+              busy={!canEdit || Boolean(busy?.[`builtin:${cmd.code}`])}
               onToggle={onToggleCommand}
               t={t}
             />
@@ -610,6 +622,7 @@ export function CommandsPage({
   builtins,
   usage,
   busy,
+  canEdit,
   onToggleCommand,
   onRefresh,
   t,
@@ -618,6 +631,7 @@ export function CommandsPage({
   builtins: BuiltinGroup[] | null;
   usage: Usage | null;
   busy: Record<string, boolean>;
+  canEdit: boolean;
   onToggleCommand: Props['onToggleCommand'];
   onRefresh: () => void;
   t: Props['t'];
@@ -629,11 +643,13 @@ export function CommandsPage({
     <>
       <PageHead
         title={t('cm.title')}
-        lede={t('cm.lede')}
+        lede={canEdit ? t('cm.lede') : t('role.readonly')}
         actions={
-          <button type="button" className="btn" onClick={onRefresh}>
-            {t('btn.reload')}
-          </button>
+          canEdit ? (
+            <button type="button" className="btn" onClick={onRefresh}>
+              {t('btn.reload')}
+            </button>
+          ) : undefined
         }
       />
 
@@ -671,6 +687,7 @@ export function CommandsPage({
               group={g}
               lang={lang}
               busy={busy}
+              canEdit={canEdit}
               onToggleCommand={onToggleCommand}
               t={t}
             />

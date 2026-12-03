@@ -500,3 +500,41 @@ test('a session with no person shows the bot', async () => {
   await openAs(null);
   assert.ok(account()?.textContent?.includes('bot#0001'));
 });
+
+// ---- moderators ------------------------------------------------------------
+
+test('a moderator reads every page but settings, and can change none', async () => {
+  await open({ level: 'moderator' });
+  assert.ok(!within(screen.getByRole('navigation')).queryByText(pt['nav.settings']));
+  nav('plugins');
+  await screen.findByText('plugins/dist/hello.wasm');
+  assert.ok(screen.getByText(pt['role.readonly']));
+  assert.ok(!screen.queryByRole('button', { name: pt['plug.activate'] }));
+  assert.ok(!screen.queryByRole('button', { name: pt['btn.reload'] }));
+  fireEvent.click(screen.getByRole('switch', { name: 'hello' }));
+  nav('commands');
+  fireEvent.click(await screen.findByRole('switch', { name: 'ping' }));
+  assert.ok(!screen.queryByRole('button', { name: pt['btn.reload'] }));
+  nav('moderation');
+  await screen.findByText('phishing');
+  assert.deepEqual(
+    server.calls.filter((c) => c.method !== 'GET'),
+    [],
+  );
+});
+
+test('someone demoted while the page is open is told why a change was refused', async () => {
+  await open();
+  server.on('PUT /api/panel/commands', () => server.json(403, { error: 'admin_only' }));
+  nav('commands');
+  fireEvent.click(await screen.findByRole('switch', { name: 'ping' }));
+  const refused = await screen.findByText(new RegExp(pt['err.adminOnly']), { selector: '.toast' });
+  assert.ok(!refused.textContent?.includes('admin_only'));
+  assert.equal(screen.getByRole('switch', { name: 'ping' }).getAttribute('aria-checked'), 'true');
+});
+
+test('the login screen warns only when there is something to warn about', async () => {
+  await open({ authenticated: false });
+  await screen.findByRole('button', { name: pt['login.discord'] });
+  assert.ok(!screen.queryByRole('status'));
+});

@@ -97,7 +97,11 @@ export const moderation = (guild: string, over: Partial<Moderation> = {}): Moder
 });
 
 /** The panel API as the front sees it. Every answer can be replaced per test. */
-export function fakeServer({ guilds = ['Alpha', 'Beta'], authenticated = true } = {}) {
+export function fakeServer({
+  guilds = ['Alpha', 'Beta'],
+  authenticated = true,
+  level = 'admin' as 'admin' | 'moderator',
+} = {}) {
   const calls: Call[] = [];
   const plugin: Plugin = {
     id: 'hello',
@@ -132,6 +136,7 @@ export function fakeServer({ guilds = ['Alpha', 'Beta'], authenticated = true } 
       case 'GET /api/panel/auth/status':
         return json(200, {
           authenticated,
+          level: authenticated ? level : null,
           ready: true,
           secret: true,
           discord: true,
