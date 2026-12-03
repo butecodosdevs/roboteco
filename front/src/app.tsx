@@ -37,13 +37,16 @@ const NAV: { view: View; group?: 'server' | 'platform' }[] = [
   { view: 'about' },
 ];
 
+const viewOfAddress = (): View =>
+  NAV.find((item) => location.hash === `#${item.view}`)?.view ?? 'overview';
+
 const isDark = () =>
   (document.documentElement.dataset.theme ||
     (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
 
 export function App() {
   const [lang, setLang] = useState<Lang>(() => storedLang() ?? browserLang());
-  const [view, setView] = useState<View>('overview');
+  const [asked, setAsked] = useState<View>(viewOfAddress);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [data, setData] = useState<Overview | null>(null);
   const [moderation, setModeration] = useState<Moderation | null>(null);
@@ -64,11 +67,21 @@ export function App() {
   const [saving, setSaving] = useState(false);
   const [dark, setDark] = useState(isDark);
 
+  const admin = auth?.level === 'admin';
+  // A typed address or a lost role can ask for a page only admins have.
+  const view = auth && !admin && asked === 'settings' ? 'overview' : asked;
+
   const i18n = useMemo(() => createI18n(lang), [lang]);
   const t = i18n.t;
 
   const showToast = useCallback((text: string, bad = false) => {
     setToast({ text, bad });
+  }, []);
+
+  useEffect(() => {
+    const follow = () => setAsked(viewOfAddress());
+    window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
   }, []);
 
   useEffect(() => {
@@ -590,7 +603,6 @@ export function App() {
 
   // A script's token has no person behind it, so the bot stands in.
   const me = auth?.user ?? (meta?.bot && { name: meta.bot.tag, image: meta.bot.avatar });
-  const admin = auth?.level === 'admin';
   const ofGuild = moderation && moderation.guild === guild ? moderation : null;
   const modulesOfGuild = modules && modules.guild === guild ? modules : null;
   let body: ReactNode;
@@ -716,7 +728,8 @@ export function App() {
                 aria-current={view === item.view ? 'page' : undefined}
                 onClick={(e) => {
                   e.preventDefault();
-                  setView(item.view);
+                  if (view !== item.view) history.pushState(null, '', `#${item.view}`);
+                  setAsked(item.view);
                 }}
               >
                 <span className="ic">

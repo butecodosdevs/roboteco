@@ -16,6 +16,7 @@ afterEach(() => {
   cleanup();
   mock.timers.reset();
   localStorage.clear();
+  history.replaceState(null, '', '/');
 });
 
 async function open(options?: Parameters<typeof fakeServer>[0]) {
@@ -619,4 +620,44 @@ test('modules that fail to load say why and can be tried again', async () => {
   server.on('GET /api/panel/modules', () => server.json(200, modulesOf('g0')));
   fireEvent.click(button(pt['btn.retry']));
   assert.ok(await screen.findByText('#room-of-g0'));
+});
+
+// ---- the page in the address -------------------------------------------------
+
+const currentPage = () =>
+  within(screen.getByRole('navigation'))
+    .getByRole('link', { current: 'page' })
+    .getAttribute('href');
+
+test('reloading opens the page the reader was on', async () => {
+  await open();
+  nav('modules');
+  await screen.findByText('#room-of-g0');
+  cleanup();
+  render(<App />);
+  assert.ok(await screen.findByText('#room-of-g0'));
+  assert.equal(currentPage(), '#modules');
+});
+
+test('the back button returns to the page before', async () => {
+  await open();
+  nav('modules');
+  nav('about');
+  await waitFor(() => assert.equal(currentPage(), '#about'));
+  history.back();
+  await waitFor(() => assert.equal(currentPage(), '#modules'));
+});
+
+test('an address that names no page opens the overview', async () => {
+  history.replaceState(null, '', '/#nothing');
+  await open();
+  assert.equal(currentPage(), '#overview');
+});
+
+test('a moderator sent to the settings address gets the overview', async () => {
+  history.replaceState(null, '', '/#settings');
+  await open({ level: 'moderator' });
+  assert.equal(currentPage(), '#overview');
+  assert.ok(await screen.findByText('<img src=x>'));
+  assert.deepEqual(server.sent('GET', '/api/panel/settings'), []);
 });
