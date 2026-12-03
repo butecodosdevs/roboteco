@@ -65,6 +65,24 @@ export interface Moderation {
   byChannel: { channelId: string; channelName: string | null; total: number }[];
 }
 
+export interface ModuleRow {
+  id: string;
+  group: 'protection' | 'moderation' | 'members' | 'talk';
+  on: boolean;
+  always: boolean;
+  problem: { code: string; detail: string | null } | null;
+  channels: string[];
+  command: string;
+  uses: number;
+}
+
+export interface Modules {
+  guild: string;
+  modules: ModuleRow[];
+  commands: { week: number; previousWeek: number };
+  people: { week: number; previousWeek: number };
+}
+
 export interface Leader {
   userId: string;
   name: string | null;

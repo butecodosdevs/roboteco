@@ -68,6 +68,8 @@ for (const [id, name] of [
     memberCount: 1,
     iconURL: () => null,
     ownerId: 'nobody',
+    channels: { cache: new Collection() },
+    roles: { cache: new Collection() },
     members: {
       cache: new Collection(),
       fetch: async ({ user }: { user: string }) => {
@@ -198,6 +200,7 @@ test('a guild the bot is not in is refused', async () => {
     '/api/panel/commands',
     '/api/panel/usage',
     '/api/panel/moderation',
+    '/api/panel/modules',
   ]) {
     assert.equal(
       (await fetch(`${base}${path}?guild=999999999999999999`, { headers: auth })).status,
@@ -470,6 +473,7 @@ test('administrators change, moderators read, the rest stay out', async () => {
   const requests: [string, string, string | undefined, number, number][] = [
     ['GET', 'guilds', undefined, 200, 200],
     ['GET', `moderation?guild=${guildB}`, undefined, 200, 200],
+    ['GET', `modules?guild=${guildB}`, undefined, 200, 200],
     ['GET', `plugins?guild=${guildB}`, undefined, 200, 200],
     ['GET', `commands?guild=${guildB}`, undefined, 200, 200],
     ['GET', 'settings', undefined, 200, 403],

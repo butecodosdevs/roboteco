@@ -209,7 +209,7 @@ export function Skeleton({ view }: { view: string }) {
     );
   }
   const overview = view === 'overview';
-  const metrics = overview || view === 'moderation';
+  const metrics = overview || view === 'moderation' || view === 'modules';
   return (
     <>
       <SkHead />

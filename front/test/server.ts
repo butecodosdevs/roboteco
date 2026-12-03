@@ -1,4 +1,4 @@
-import type { BuiltinGroup, Moderation, Overview, Plugin } from '../src/types';
+import type { BuiltinGroup, Moderation, ModuleRow, Modules, Overview, Plugin } from '../src/types';
 
 export interface Call {
   method: string;
@@ -96,6 +96,34 @@ export const moderation = (guild: string, over: Partial<Moderation> = {}): Moder
   ...over,
 });
 
+const row = (id: string, over: Partial<ModuleRow> = {}): ModuleRow => ({
+  id,
+  group: 'protection',
+  on: true,
+  always: false,
+  problem: null,
+  channels: [],
+  command: `/${id} setup`,
+  uses: 0,
+  ...over,
+});
+
+export const modulesOf = (guild: string, over: Partial<Modules> = {}): Modules => ({
+  guild,
+  modules: [
+    row('safety', { uses: 2 }),
+    row('honeypot', { on: false }),
+    row('embeds', {
+      group: 'talk',
+      channels: [`room-of-${guild}`],
+      problem: { code: 'missing_permission', detail: 'ManageWebhooks' },
+    }),
+  ],
+  commands: { week: 9, previousWeek: 4 },
+  people: { week: 3, previousWeek: 5 },
+  ...over,
+});
+
 /** The panel API as the front sees it. Every answer can be replaced per test. */
 export function fakeServer({
   guilds = ['Alpha', 'Beta'],
@@ -156,6 +184,8 @@ export function fakeServer({
         return json(200, overview(`leader of ${query.get('guild')}`));
       case 'GET /api/panel/moderation':
         return json(200, moderation(query.get('guild') ?? ''));
+      case 'GET /api/panel/modules':
+        return json(200, modulesOf(query.get('guild') ?? ''));
       case 'GET /api/panel/plugins':
       case 'POST /api/panel/plugins/refresh':
         return json(200, { plugins: [plugin], usage });

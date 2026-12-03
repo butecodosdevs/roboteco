@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { fakeServer, moderation } from '../test/server';
+import { fakeServer, moderation, modulesOf } from '../test/server';
 import { App } from './app';
 import { DICT, type Lang } from './i18n';
 
@@ -26,7 +26,9 @@ async function open(options?: Parameters<typeof fakeServer>[0]) {
   if (options?.authenticated !== false && options?.guilds?.length !== 0)
     await screen.findByText(/leader of g0/);
 }
-const nav = (view: 'overview' | 'moderation' | 'plugins' | 'commands' | 'settings' | 'about') =>
+const nav = (
+  view: 'overview' | 'moderation' | 'modules' | 'plugins' | 'commands' | 'settings' | 'about',
+) =>
   fireEvent.click(
     within(screen.getByRole('navigation')).getByRole('link', {
       name: new RegExp(`^${pt[`nav.${view}`]}`),
@@ -537,4 +539,84 @@ test('the login screen warns only when there is something to warn about', async 
   await open({ authenticated: false });
   await screen.findByRole('button', { name: pt['login.discord'] });
   assert.ok(!screen.queryByRole('status'));
+});
+
+// ---- modules ---------------------------------------------------------------
+
+const moduleRow = (id: 'safety' | 'honeypot' | 'embeds') =>
+  screen
+    .queryByText(pt[`mo.${id}`], { selector: '.module .name' })
+    ?.closest<HTMLElement>('.module') ?? null;
+
+test('each module says whether it is on, off or broken, and why', async () => {
+  await open();
+  nav('modules');
+  await screen.findByText(pt['mo.lede']);
+  const [on, off, broken] = [moduleRow('safety'), moduleRow('honeypot'), moduleRow('embeds')];
+  assert.ok(on && off && broken);
+  assert.ok(within(on).getByText(pt['mo.state.on']));
+  assert.ok(within(off).getByText(pt['mo.state.off']));
+  assert.ok(within(broken).getByText(pt['mo.state.fix']));
+  assert.ok(within(broken).getByText(new RegExp(pt['perm.discord.ManageWebhooks'])));
+  assert.ok(within(broken).getByText('/embeds setup'));
+});
+
+test('filters and search narrow the list', async () => {
+  await open();
+  nav('modules');
+  await screen.findByText(pt['mo.lede']);
+  fireEvent.click(button(pt['mo.f.off']));
+  assert.ok(moduleRow('honeypot') && !moduleRow('safety') && !moduleRow('embeds'));
+  fireEvent.click(button(`${pt['mo.f.fix']} (1)`));
+  assert.ok(moduleRow('embeds') && !moduleRow('honeypot'));
+  fireEvent.click(button(pt['mo.f.all']));
+  const search = screen.getByLabelText(pt['mo.search']);
+  fireEvent.change(search, { target: { value: 'PREVIA' } });
+  assert.ok(moduleRow('embeds') && !moduleRow('safety'), 'accents and case do not matter');
+  fireEvent.change(search, { target: { value: 'zzz' } });
+  assert.ok(screen.getByText(pt['mo.none']));
+});
+
+test('a server with nothing broken shows no alert', async () => {
+  await open();
+  const working = modulesOf('g0').modules.filter((m) => !m.problem);
+  server.on('GET /api/panel/modules', () =>
+    server.json(200, modulesOf('g0', { modules: working })),
+  );
+  nav('modules');
+  await screen.findByText(pt['mo.lede']);
+  assert.ok(!document.querySelector('.alerts'));
+  fireEvent.click(button(`${pt['mo.f.fix']} (0)`));
+  assert.ok(screen.getByText(pt['mo.noFix']));
+});
+
+test('switching server or language asks for the modules again', async () => {
+  await open();
+  nav('modules');
+  await screen.findByText('#room-of-g0');
+  fireEvent.change(picker(), { target: { value: 'g1' } });
+  await screen.findByText('#room-of-g1');
+  setLang('zh');
+  await waitFor(() =>
+    assert.deepEqual(
+      server
+        .sent('GET', '/api/panel/modules')
+        .map((c) => [c.query.get('guild'), c.query.get('locale')]),
+      [
+        ['g0', 'pt'],
+        ['g1', 'pt'],
+        ['g1', 'zh'],
+      ],
+    ),
+  );
+});
+
+test('modules that fail to load say why and can be tried again', async () => {
+  await open();
+  server.on('GET /api/panel/modules', () => server.json(400, { error: 'brand_new_code' }));
+  nav('modules');
+  await screen.findByText(/brand_new_code/);
+  server.on('GET /api/panel/modules', () => server.json(200, modulesOf('g0')));
+  fireEvent.click(button(pt['btn.retry']));
+  assert.ok(await screen.findByText('#room-of-g0'));
 });

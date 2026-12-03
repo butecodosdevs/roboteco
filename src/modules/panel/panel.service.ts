@@ -8,6 +8,7 @@ import { Injectable, inject } from '@/core';
 import { db, schema } from '@/db';
 import { PanelCatalogService } from './panel-catalog.service';
 import { PanelModerationService } from './panel-moderation.service';
+import { PanelModulesService } from './panel-modules.service';
 import { PanelRouterService } from './panel-router.service';
 import type { PanelLevel } from './panel-staff.service';
 import { PanelTogglesService } from './panel-toggles.service';
@@ -241,6 +242,7 @@ export class PanelService {
   private readonly catalog = inject(PanelCatalogService);
   private readonly toggles = inject(PanelTogglesService);
   private readonly usage = inject(PanelUsageService);
+  private readonly modules = inject(PanelModulesService);
   private readonly moderation = inject(PanelModerationService);
 
   /** Built-in commands grouped by the module that declared them, with the panel's toggles. */
@@ -314,7 +316,7 @@ export class PanelService {
       }
     }
 
-    if (head && !['guilds', 'commands', 'usage', 'moderation'].includes(head)) {
+    if (head && !['guilds', 'commands', 'usage', 'moderation', 'modules'].includes(head)) {
       const route = this.router.get(head);
       if (!route) {
         json(response, 404, { error: 'unknown_route' });
@@ -401,6 +403,16 @@ export class PanelService {
     if (url.pathname === '/api/panel/usage') {
       const days = Math.min(Math.max(Number(url.searchParams.get('days') ?? 30), 1), 365);
       json(response, 200, await this.usage.report(wanted, days));
+      return true;
+    }
+
+    if (url.pathname === '/api/panel/modules') {
+      if (method !== 'GET') {
+        json(response, 405, { error: 'method_not_allowed' });
+        return true;
+      }
+      const locale = discordLocale(url.searchParams.get('locale'));
+      json(response, 200, await this.modules.report(client, wanted, locale));
       return true;
     }
 

@@ -2058,3 +2058,46 @@ select:focus-visible {
   justify-self: center;
   margin: 0;
 }
+
+/* ---------- Modules ---------- */
+
+.alerts {
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+.alert + .alert {
+  border-top: 1px solid var(--line);
+}
+.alert .ic {
+  display: flex;
+  color: var(--amber);
+}
+.alert .txt b,
+.alert .txt span {
+  display: block;
+}
+.alert .txt span {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-2);
+}
+.row-main .meta.late {
+  color: var(--amber);
+}
+.module .meta code {
+  padding: 0 4px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.mo-search {
+  width: 100%;
+}

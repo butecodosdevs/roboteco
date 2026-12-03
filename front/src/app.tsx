@@ -7,6 +7,7 @@ import { createI18n } from './i18n/t';
 import { DiscordMark, Icon } from './icons';
 import { AboutPage } from './pages/about';
 import { ModerationPage } from './pages/moderation';
+import { ModulesPage } from './pages/modules';
 import { OverviewPage } from './pages/overview';
 import { CommandsPage, PluginsPage } from './pages/plugins';
 import { SettingsPage } from './pages/settings';
@@ -16,6 +17,7 @@ import type {
   BuiltinsPayload,
   Meta,
   Moderation,
+  Modules,
   Overview,
   Plugin,
   PluginsPayload,
@@ -23,11 +25,12 @@ import type {
   Usage,
 } from './types';
 
-type View = 'overview' | 'moderation' | 'plugins' | 'commands' | 'settings' | 'about';
+type View = 'overview' | 'moderation' | 'modules' | 'plugins' | 'commands' | 'settings' | 'about';
 
 const NAV: { view: View; group?: 'server' | 'platform' }[] = [
   { view: 'overview', group: 'server' },
   { view: 'moderation', group: 'server' },
+  { view: 'modules', group: 'server' },
   { view: 'plugins', group: 'platform' },
   { view: 'commands', group: 'platform' },
   { view: 'settings', group: 'platform' },
@@ -45,6 +48,8 @@ export function App() {
   const [data, setData] = useState<Overview | null>(null);
   const [moderation, setModeration] = useState<Moderation | null>(null);
   const [moderationError, setModerationError] = useState<string | null>(null);
+  const [modules, setModules] = useState<Modules | null>(null);
+  const [modulesError, setModulesError] = useState<string | null>(null);
   const [plugins, setPlugins] = useState<Plugin[] | null>(null);
   const [pluginError, setPluginError] = useState<string | null>(null);
   const [builtins, setBuiltins] = useState<BuiltinGroup[] | null>(null);
@@ -80,6 +85,8 @@ export function App() {
     setData(null);
     setModeration(null);
     setModerationError(null);
+    setModules(null);
+    setModulesError(null);
     setPlugins(null);
     setBuiltins(null);
     setUsage(null);
@@ -140,6 +147,15 @@ export function App() {
       setModerationError((err as Error).message);
     }
   }, [api, guild]);
+
+  const loadModules = useCallback(async () => {
+    try {
+      setModules(await api<Modules>(`/api/panel/modules${guildQuery()}`));
+      setModulesError(null);
+    } catch (err) {
+      setModulesError((err as Error).message);
+    }
+  }, [api, guildQuery]);
 
   const loadPlugins = useCallback(async () => {
     try {
@@ -234,6 +250,7 @@ export function App() {
     // An answer for the server just left must not stay under the new one's name.
     if (view === 'moderation' && moderation?.guild !== guild && !moderationError)
       void loadModeration();
+    if (view === 'modules' && modules?.guild !== guild && !modulesError) void loadModules();
     if (view === 'plugins' && plugins === null) void loadPlugins();
     if (view === 'commands' && builtins === null) void loadBuiltins();
     if (view === 'settings' && settings === null) void loadSettings();
@@ -242,10 +259,13 @@ export function App() {
     view,
     moderation,
     moderationError,
+    modules,
+    modulesError,
     plugins,
     builtins,
     settings,
     loadModeration,
+    loadModules,
     loadPlugins,
     loadBuiltins,
     loadSettings,
@@ -261,7 +281,11 @@ export function App() {
         .then(async (next) => {
           if (stopped) return;
           setMeta((old) => old && { ...next, session: old.session });
-          await Promise.all([loadGuild(), view === 'moderation' ? loadModeration() : null]);
+          await Promise.all([
+            loadGuild(),
+            view === 'moderation' ? loadModeration() : null,
+            view === 'modules' ? loadModules() : null,
+          ]);
         })
         .catch(() => null);
     }, 15000);
@@ -269,7 +293,7 @@ export function App() {
       stopped = true;
       clearInterval(timer);
     };
-  }, [meta, guild, view, api, loadGuild, loadModeration]);
+  }, [meta, guild, view, api, loadGuild, loadModeration, loadModules]);
 
   const switchGuild = async (id: string) => {
     if (!id || id === guild) return;
@@ -277,6 +301,8 @@ export function App() {
     setData(null);
     setModeration(null);
     setModerationError(null);
+    setModules(null);
+    setModulesError(null);
     setPlugins(null);
     setBuiltins(null);
     setUsage(null);
@@ -291,6 +317,8 @@ export function App() {
     setLang(next);
     document.documentElement.lang = next === 'pt' ? 'pt-BR' : next === 'zh' ? 'zh-CN' : 'en';
     // Command names and descriptions arrive translated, so the caches are dropped.
+    setModules(null);
+    setModulesError(null);
     setBuiltins(null);
     setPlugins(null);
     setUsage(null);
@@ -564,12 +592,14 @@ export function App() {
   const me = auth?.user ?? (meta?.bot && { name: meta.bot.tag, image: meta.bot.avatar });
   const admin = auth?.level === 'admin';
   const ofGuild = moderation && moderation.guild === guild ? moderation : null;
+  const modulesOfGuild = modules && modules.guild === guild ? modules : null;
   let body: ReactNode;
   if (
     !meta ||
     (current &&
       ((view === 'overview' && !data) ||
         (view === 'moderation' && !ofGuild && !moderationError) ||
+        (view === 'modules' && !modulesOfGuild && !modulesError) ||
         (view === 'plugins' && !plugins && !pluginError) ||
         (view === 'settings' && !settings)))
   ) {
@@ -587,6 +617,21 @@ export function App() {
             lede={moderationError ?? ''}
             actions={
               <button type="button" className="btn" onClick={() => void loadModeration()}>
+                {t('btn.retry')}
+              </button>
+            }
+          />
+        );
+        break;
+      case 'modules':
+        body = modulesOfGuild ? (
+          <ModulesPage lang={lang} data={modulesOfGuild} t={t} key={modulesOfGuild.guild} />
+        ) : (
+          <PageHead
+            title={t('mo.error')}
+            lede={modulesError ?? ''}
+            actions={
+              <button type="button" className="btn" onClick={() => void loadModules()}>
                 {t('btn.retry')}
               </button>
             }
