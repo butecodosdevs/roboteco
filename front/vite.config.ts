@@ -16,6 +16,8 @@ export default defineConfig({
     },
     // The build writes where the bot reads: `src/core/http.ts` serves `web/` and
     // `kustomization.yaml` turns those files into the `roboteco-web` ConfigMap.
+    // Fonts and the logo go inside app.css, so the build stays at three files.
+    assetsInlineLimit: 100_000,
     outDir: '../web',
     emptyOutDir: true,
     sourcemap: false,

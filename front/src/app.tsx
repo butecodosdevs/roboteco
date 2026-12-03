@@ -461,9 +461,7 @@ export function App() {
     return (
       <div className="auth">
         <div className="auth-card">
-          <div className="auth-mark">
-            <Icon name="brand" size={16} />
-          </div>
+          <div className="auth-mark" />
           <h1>{t('login.title')}</h1>
           <p>
             {login || t('login.sub')}
@@ -585,9 +583,7 @@ export function App() {
     <div className="app">
       <aside className="rail">
         <div className="brand">
-          <div className="mark">
-            <Icon name="brand" size={13} />
-          </div>
+          <div className="mark" />
           <div className="txt">
             <b>roboteco</b>
             <span>{t('brand.tag')}</span>
@@ -611,7 +607,7 @@ export function App() {
                 }}
               >
                 <span className="ic">
-                  <Icon name={item.view} size={13} />
+                  <Icon name={item.view} size={16} />
                 </span>
                 <span className="lbl">{t(`nav.${item.view}` as keyof Dict)}</span>
                 {item.view === 'plugins' ? (
@@ -645,7 +641,7 @@ export function App() {
           </div>
           <button type="button" className="foot-out" onClick={logout}>
             <span className="ic">
-              <Icon name="out" size={13} />
+              <Icon name="out" size={16} />
             </span>
             <span>{t('foot.logout')}</span>
           </button>
@@ -653,33 +649,39 @@ export function App() {
       </aside>
 
       <main>
-        <div className="wrap">
-          <div className="topbar">
-            {guildPicker}
-            <div className="sp" />
-            {langSelect}
-            <button
-              type="button"
-              className="iconbtn"
-              title={t('topbar.theme')}
-              aria-label={t('topbar.theme')}
-              onClick={toggleTheme}
-            >
-              <Icon name={dark ? 'sun' : 'moon'} size={15} />
-            </button>
-            <div className="me">
-              <div className="av">
-                {meta?.bot?.avatar ? <img src={meta.bot.avatar} alt="" /> : null}
-              </div>
-              {meta?.bot?.tag ?? '—'}
+        <header className="topbar">
+          {guildPicker}
+          <div className="sp" />
+          {langSelect}
+          <button
+            type="button"
+            className="iconbtn"
+            title={t('topbar.theme')}
+            aria-label={t('topbar.theme')}
+            onClick={toggleTheme}
+          >
+            <Icon name={dark ? 'sun' : 'moon'} size={16} />
+          </button>
+          <div className="me">
+            <div className="av">
+              {meta?.bot?.avatar ? <img src={meta.bot.avatar} alt="" /> : null}
             </div>
+            <span>{meta?.bot?.tag ?? '—'}</span>
           </div>
-
+        </header>
+        <div className="wrap">
           <div className="fade">{body}</div>
         </div>
       </main>
 
-      {toast ? <div className={`toast on${toast.bad ? ' bad' : ''}`}>{toast.text}</div> : null}
+      {toast ? (
+        <div className={`toast on${toast.bad ? ' bad' : ''}`} role="status">
+          <span className={toast.bad ? 'r' : 'g'}>
+            <Icon name={toast.bad ? 'alert' : 'check'} size={16} />
+          </span>
+          {toast.text}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -104,6 +104,7 @@ function Sparkline({ series, t }: { series: Usage['series']; t: Props['t'] }) {
       {series.map((d, i) => (
         <i
           key={d.day}
+          className={d.total === max ? 'hl' : ''}
           style={{
             left: `${(i * w).toFixed(3)}%`,
             width: `${w.toFixed(3)}%`,
@@ -122,7 +123,7 @@ export function UsageCard({ usage, lang, t }: { usage: Usage; lang: Lang; t: Pro
   const top = usage.commands.slice(0, 8);
   const max = Math.max(1, ...top.map((r) => r.total));
   return (
-    <section className="card pad" style={{ marginBottom: 12 }}>
+    <section className="card pad" style={{ marginBottom: 16 }}>
       <div className="usage-head">
         <div>
           <div className="sec-title" style={{ marginBottom: 2 }}>
@@ -139,8 +140,8 @@ export function UsageCard({ usage, lang, t }: { usage: Usage; lang: Lang; t: Pro
       </div>
       {top.length ? (
         <div className="bars-list" style={{ marginTop: 14 }}>
-          {top.map((r) => (
-            <div className="b" key={r.command}>
+          {top.map((r, i) => (
+            <div className={i === 0 ? 'b hl' : 'b'} key={r.command}>
               <span className="nm mono">/{r.command}</span>
               <span className="v">{nf(r.total, lang)}</span>
               <div className="track">
@@ -325,7 +326,7 @@ export function PluginsPage({
           <Empty>{t('pl.empty')}</Empty>
         </Card>
       )}
-      <section className="card pad" style={{ marginTop: 12 }}>
+      <section className="card pad" style={{ marginTop: 16 }}>
         <div className="sec-title">{t('pl.install.title')}</div>
         <div className="hint" style={{ margin: 0 }}>
           {t('pl.install.body')}
@@ -636,7 +637,7 @@ export function CommandsPage({
         }
       />
 
-      <div className="metrics" style={{ marginBottom: 12 }}>
+      <div className="metrics two" style={{ marginBottom: 16 }}>
         <Metric
           label={t('cm.metric.commands')}
           value={nf(total, lang)}

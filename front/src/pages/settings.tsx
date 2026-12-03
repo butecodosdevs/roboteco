@@ -36,14 +36,14 @@ function AccessCard({
 
   if (access === null) {
     return (
-      <section className="card pad" style={{ marginTop: 12 }}>
+      <section className="card pad" style={{ marginTop: 16 }}>
         <Sk width="220px" height={11} />
       </section>
     );
   }
 
   return (
-    <section className="card" style={{ marginTop: 12 }}>
+    <section className="card" style={{ marginTop: 16 }}>
       <CardHead
         title={t('access.title')}
         sub={pl(access.length, lang, 'unit.person1', 'unit.personN', t)}
@@ -209,7 +209,7 @@ export function SettingsPage({
         t={t}
       />
 
-      <section className="card pad" style={{ marginTop: 12 }}>
+      <section className="card pad" style={{ marginTop: 16 }}>
         <div className="sec-title">{t('set.apply.title')}</div>
         <div className="hint" style={{ marginBottom: 10 }}>
           {t('set.apply.hint')}

@@ -147,7 +147,7 @@ export function OverviewPage({ lang, data, t }: Props) {
         />
       </div>
 
-      <div className="cols" style={{ marginTop: 12 }}>
+      <div className="cols">
         <div className="stack">
           <Card className="tblwrap">
             <CardHead
@@ -162,7 +162,7 @@ export function OverviewPage({ lang, data, t }: Props) {
             <div className="bars-list">
               {byAction.length ? (
                 byAction.map((r) => (
-                  <div className="b" key={r.action}>
+                  <div className={r.total === byMax ? 'b hl' : 'b'} key={r.action}>
                     <span className="nm">{t(`action.${r.action}` as keyof Dict)}</span>
                     <span className="v">{nf(r.total, lang)}</span>
                     <div className="track">
