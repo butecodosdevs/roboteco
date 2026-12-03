@@ -450,3 +450,21 @@ test('the open page refreshes the queue, other pages do not ask for it', async (
   await act(async () => mock.timers.tick(15_000));
   await waitFor(() => assert.equal(server.sent('GET', '/api/panel/moderation').length, before + 1));
 });
+
+// ---- staff only ------------------------------------------------------------
+
+for (const refusal of ['not_staff', 'starting', 'unreachable'] as const) {
+  test(`a session refused as ${refusal} shows the reason and asks for nothing else`, async () => {
+    server = fakeServer({ authenticated: false });
+    server.on('GET /api/panel/auth/status', () =>
+      server.json(200, { authenticated: false, ready: true, refusal, user: null }),
+    );
+    globalThis.fetch = server.fetchImpl;
+    render(<App />);
+    assert.ok(await screen.findByText(new RegExp(pt[`login.${refusal}`].slice(0, 30))));
+    assert.deepEqual(
+      server.calls.map((c) => c.path),
+      ['/api/panel/auth/status'],
+    );
+  });
+}

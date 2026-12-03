@@ -3,7 +3,14 @@ import { createHmac } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { after, before, test } from 'node:test';
-import { Client, Collection, GatewayIntentBits } from 'discord.js';
+import {
+  Client,
+  Collection,
+  DiscordAPIError,
+  GatewayIntentBits,
+  PermissionFlagsBits,
+  PermissionsBitField,
+} from 'discord.js';
 
 process.env.DATABASE_URL ??= 'postgres://roboteco:roboteco@localhost:5432/roboteco';
 process.env.S3_ENDPOINT ??= 'http://localhost:3900';
@@ -25,6 +32,8 @@ process.env.ROBOTECO_PLUGIN_STATE_PATH = `${tmpdir()}/roboteco-panel-plugins-${p
 const { inject, panelGateway } = await import('@/core');
 const { startHttpServer } = await import('@/core/http');
 const { PanelModule } = await import('@/modules/panel/panel.module');
+const { PanelStaffService } = await import('@/modules/panel/panel-staff.service');
+const { cache, closeCache } = await import('@/cache');
 const { PanelTogglesService } = await import('@/modules/panel/panel-toggles.service');
 const { PluginPanelRouterService } = await import('@/modules/plugins/plugin-panel-router.service');
 const { CommandHandler } = await import('@/core/command');
@@ -44,6 +53,9 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 // Two servers the bot "is in", so the guild guard has something to accept and something to refuse.
 const guildA = '100000000000000001';
 const guildB = '100000000000000002';
+// What each Discord account may do in Beta. Nobody is a member of Alpha.
+const roles = new Map<string, bigint>();
+let discordDown = false;
 for (const [id, name] of [
   [guildA, 'Alpha'],
   [guildB, 'Beta'],
@@ -53,7 +65,24 @@ for (const [id, name] of [
     name,
     memberCount: 1,
     iconURL: () => null,
-    members: { cache: new Collection() },
+    ownerId: 'nobody',
+    members: {
+      cache: new Collection(),
+      fetch: async ({ user }: { user: string }) => {
+        if (discordDown) throw new Error('discord is down');
+        const permissions = id === guildB ? roles.get(user) : undefined;
+        if (permissions === undefined)
+          throw new DiscordAPIError(
+            { code: 10007, message: 'Unknown Member' },
+            10007,
+            404,
+            'GET',
+            '',
+            { body: undefined, files: undefined },
+          );
+        return { permissions: new PermissionsBitField(permissions) };
+      },
+    },
   });
 }
 let server: ReturnType<typeof startHttpServer>;
@@ -74,6 +103,7 @@ before(async () => {
     owners: { ban: 'ModerationModule', rank: 'LevelsModule', ping: 'PingModule' },
     publish: async () => assert.fail('nothing in this file publishes to Discord'),
   });
+  inject(PanelStaffService).attach(client);
   server = startHttpServer(client, 4399);
 });
 
@@ -82,6 +112,7 @@ after(async () => {
   await client.destroy();
   rmSync(process.env.ROBOTECO_SETTINGS_PATH ?? '', { force: true });
   rmSync(process.env.ROBOTECO_TOGGLES_PATH ?? '', { force: true });
+  await closeCache();
   await closeDb();
 });
 
@@ -92,7 +123,12 @@ const forge = (sessionToken: string) =>
       .digest('base64')}`,
   )}`;
 
-const session = async (id: string, email: string, verified = true) => {
+const session = async (
+  id: string,
+  email: string,
+  verified = true,
+  permissions = PermissionFlagsBits.ModerateMembers,
+) => {
   await db
     .insert(authSchema.authUsers)
     .values({ id: `u_${id}`, name: id, email, emailVerified: verified })
@@ -106,7 +142,17 @@ const session = async (id: string, email: string, verified = true) => {
       expiresAt: new Date(Date.now() + 3_600_000),
     })
     .onConflictDoNothing();
+  await db
+    .insert(authSchema.authAccounts)
+    .values({ id: `a_${id}`, accountId: `d_${id}`, providerId: 'discord', userId: `u_${id}` })
+    .onConflictDoNothing();
+  roles.set(`d_${id}`, permissions);
+  await cache.del(`panel:staff:d_${id}`);
   return forge(`check-session-${id}-0123456789`);
+};
+const signOut = async (id: string) => {
+  await db.delete(authSchema.authUsers).where(eq(authSchema.authUsers.id, `u_${id}`));
+  await cache.del(`panel:staff:d_${id}`);
 };
 
 test('health answers before the gateway connects', async () => {
@@ -404,4 +450,96 @@ test('the password route is gone and Discord is the only provider', async () => 
 test('static files are limited to the web folder', async () => {
   assert.equal((await fetch(`${base}/../package.json`)).status, 404, 'no path traversal');
   assert.equal((await fetch(`${base}/server.js`)).status, 404, 'only known extensions');
+});
+
+test('only administrators and moderators get in, even from the allowlist', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cases: [string, bigint, number][] = [
+    ['administrator', PermissionFlagsBits.Administrator, 200],
+    ['manager', PermissionFlagsBits.ManageGuild, 200],
+    ['timeouts', PermissionFlagsBits.ModerateMembers, 200],
+    ['kicks', PermissionFlagsBits.KickMembers, 200],
+    ['bans', PermissionFlagsBits.BanMembers, 200],
+    ['helper', PermissionFlagsBits.ManageMessages, 401],
+    ['member', PermissionFlagsBits.SendMessages, 401],
+  ];
+  for (const [id, permissions, expected] of cases) {
+    const cookie = await session(id, 'owner@example.com', true, permissions);
+    for (const path of ['guilds', 'settings', 'auth/access', `moderation?guild=${guildB}`])
+      assert.equal(
+        (await fetch(`${base}/api/panel/${path}`, { headers: { cookie } })).status,
+        expected,
+        `${id} on ${path}`,
+      );
+    await signOut(id);
+  }
+});
+
+test('the login screen learns why a session was refused', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const status = async (cookie: string) =>
+    (await (await fetch(`${base}/api/panel/auth/status`, { headers: { cookie } })).json()) as {
+      authenticated: boolean;
+      refusal: string | null;
+      user: unknown;
+    };
+  const member = await status(await session('plain', 'owner@example.com', true, 0n));
+  assert.equal(member.authenticated, false);
+  assert.equal(member.refusal, 'not_staff');
+  assert.equal(member.user, null);
+  await signOut('plain');
+
+  const stranger = await status(await session('stranger', 'stranger@example.com', true, 0n));
+  assert.equal(stranger.refusal, null, 'someone never invited learns nothing about staff');
+  await signOut('stranger');
+});
+
+test('someone demoted, or who left every server, loses the panel', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session('demoted', 'owner@example.com');
+  const ask = async () => (await fetch(`${base}/api/panel/guilds`, { headers: { cookie } })).status;
+  assert.equal(await ask(), 200);
+  const ttl = await cache.ttl('panel:staff:d_demoted');
+  assert.ok(ttl > 0 && ttl <= 60, `the answer expires (${ttl}s)`);
+
+  roles.set('d_demoted', PermissionFlagsBits.SendMessages);
+  await cache.del('panel:staff:d_demoted');
+  assert.equal(await ask(), 401);
+
+  roles.delete('d_demoted');
+  await cache.del('panel:staff:d_demoted');
+  assert.equal(await ask(), 401);
+  await signOut('demoted');
+});
+
+test('when Discord cannot answer nobody gets in, and the next try asks again', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session('outage', 'owner@example.com');
+  const ask = async () => (await fetch(`${base}/api/panel/guilds`, { headers: { cookie } })).status;
+  discordDown = true;
+  try {
+    assert.equal(await ask(), 401);
+  } finally {
+    discordDown = false;
+  }
+  assert.equal(await ask(), 200, 'the failure was not remembered');
+  await signOut('outage');
+});
+
+test('a session without a Discord account is refused', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session('orphan', 'owner@example.com');
+  await db.delete(authSchema.authAccounts).where(eq(authSchema.authAccounts.userId, 'u_orphan'));
+  assert.equal((await fetch(`${base}/api/panel/guilds`, { headers: { cookie } })).status, 401);
+  await signOut('orphan');
+});
+
+test('the token header still works for scripts', async () => {
+  assert.equal((await fetch(`${base}/api/panel/guilds`, { headers: auth })).status, 200);
+});
+
+test('before the bot is connected the answer is to wait', async () => {
+  await session('early', 'owner@example.com');
+  assert.equal(await new PanelStaffService().check('u_early'), 'starting');
+  await signOut('early');
 });

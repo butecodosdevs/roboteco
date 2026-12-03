@@ -9,7 +9,9 @@ import { config } from '@/config';
 import { Injectable, inject } from '@/core';
 import { liveSetting, writeSettings } from '@/core/settings';
 import { authSchema, db } from '@/db';
+import { reportError } from '@/logger';
 import { PanelRouterService } from './panel-router.service';
+import { PanelStaffService, type StaffAnswer } from './panel-staff.service';
 
 export interface PanelIdentity {
   id: string;
@@ -17,6 +19,9 @@ export interface PanelIdentity {
   email: string;
   image: string | null;
 }
+
+/** Why a valid session is refused, for the login screen. */
+export type PanelRefusal = Exclude<StaffAnswer, 'staff'> | 'unreachable';
 
 /** Discord only, and only for the addresses in PANEL_ALLOWED_EMAILS. */
 export const allowedEmails = (): string[] =>
@@ -98,6 +103,7 @@ const accessSchema = z.object({
 @Injectable()
 export class PanelAuthService {
   private readonly router = inject(PanelRouterService);
+  private readonly staff = inject(PanelStaffService);
 
   start(): void {
     this.router.publicSegment('auth');
@@ -106,9 +112,10 @@ export class PanelAuthService {
 
     this.router.route('auth', async ({ segments: [action], method, body, request }) => {
       if (action === 'status' && method === 'GET') {
-        const identity = await this.identity(request);
+        const { identity, refusal } = await this.session(request);
         return {
           body: {
+            refusal,
             ready: Boolean(auth) && discordConfigured(),
             discord: discordConfigured(),
             secret: Boolean(auth),
@@ -156,6 +163,23 @@ export class PanelAuthService {
   }
 
   async identity(request: IncomingMessage): Promise<PanelIdentity | null> {
+    return (await this.session(request)).identity;
+  }
+
+  private async session(
+    request: IncomingMessage,
+  ): Promise<{ identity: PanelIdentity | null; refusal: PanelRefusal | null }> {
+    const identity = await this.allowed(request);
+    if (!identity) return { identity: null, refusal: null };
+    // Also on every request: the allowlist says who was invited, Discord says who is still staff.
+    const answer = await this.staff.check(identity.id).catch((error: unknown) => {
+      reportError(error, { user: identity.id }, 'Panel could not check staff permissions');
+      return 'unreachable' as const;
+    });
+    return answer === 'staff' ? { identity, refusal: null } : { identity: null, refusal: answer };
+  }
+
+  private async allowed(request: IncomingMessage): Promise<PanelIdentity | null> {
     if (!auth) return null;
     const session = await auth.api
       .getSession({ headers: fromNodeHeaders(request.headers) })

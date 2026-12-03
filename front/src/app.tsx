@@ -197,7 +197,13 @@ export function App() {
       if (cancelled) return;
       setAuth(status);
       if (!status.authenticated) {
-        setLogin(params.get('error') ? t('login.denied') : '');
+        setLogin(
+          status.refusal
+            ? t(`login.${status.refusal}`)
+            : params.get('error')
+              ? t('login.denied')
+              : '',
+        );
         return;
       }
       try {

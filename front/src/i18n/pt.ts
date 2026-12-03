@@ -305,6 +305,11 @@ export const pt = {
   'login.error': 'não consegui falar com o bot: {m}',
   'login.expired': 'sessão expirada; entre de novo',
   'login.denied': 'esta conta do Discord não tem acesso a este painel.',
+  'login.not_staff':
+    'Só administradores e moderadores entram no painel. Sua conta não tem essas permissões no servidor.',
+  'login.starting':
+    'O bot ainda está conectando ao Discord. Espere um pouco e recarregue a página.',
+  'login.unreachable': 'Não consegui confirmar suas permissões no Discord. Recarregue a página.',
   'login.failed': 'não entrou: {m}',
   'login.leaving': 'Você saiu.',
   'login.bye': 'Sair',

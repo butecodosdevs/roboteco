@@ -20,6 +20,7 @@ export interface Meta {
 
 export interface AuthStatus {
   authenticated: boolean;
+  refusal?: 'not_staff' | 'starting' | 'unreachable' | null;
   ready?: boolean;
   secret?: boolean;
   discord?: boolean;

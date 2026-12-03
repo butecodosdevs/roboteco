@@ -304,6 +304,10 @@ export const en = {
   'login.error': 'cannot reach the bot: {m}',
   'login.expired': 'session expired; sign in again',
   'login.denied': 'this Discord account has no access to this panel.',
+  'login.not_staff':
+    'Only administrators and moderators can use the panel. Your account has no such permission in the server.',
+  'login.starting': 'The bot is still connecting to Discord. Wait a moment and reload the page.',
+  'login.unreachable': 'Could not confirm your permissions on Discord. Reload the page.',
   'login.failed': 'sign-in failed: {m}',
   'login.leaving': 'You signed out.',
   'login.bye': 'Sign out',

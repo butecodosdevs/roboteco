@@ -1,3 +1,4 @@
+import type { Client } from 'discord.js';
 import { config } from '@/config';
 import { inject, Module, type OnGuildRemove, type OnReady, type OnUserErase } from '@/core';
 import { ensureScheduled } from '@/core/job';
@@ -8,6 +9,7 @@ import { PanelAuthService } from './panel-auth.service';
 import { PanelCatalogService } from './panel-catalog.service';
 import { PanelRouterService } from './panel-router.service';
 import { PanelSettingsService, registerPanelSettings } from './panel-settings.service';
+import { PanelStaffService } from './panel-staff.service';
 import { PanelTogglesService } from './panel-toggles.service';
 import { PanelUsageService } from './panel-usage.service';
 
@@ -17,6 +19,7 @@ export class PanelModule implements OnReady, OnGuildRemove, OnUserErase {
   private readonly panel = inject(PanelService);
   private readonly catalog = inject(PanelCatalogService);
   private readonly toggles = inject(PanelTogglesService);
+  private readonly staff = inject(PanelStaffService);
   private readonly usage = inject(PanelUsageService);
 
   constructor() {
@@ -41,7 +44,8 @@ export class PanelModule implements OnReady, OnGuildRemove, OnUserErase {
     });
   }
 
-  async onReady() {
+  async onReady(client: Client<true>) {
+    this.staff.attach(client);
     await ensureScheduled(PruneUsageJob, new Date(Date.now() + pruneIntervalMs), {});
   }
 
