@@ -1,14 +1,23 @@
-import { type Client, type Guild, PermissionFlagsBits } from 'discord.js';
+import { ChannelType, type Client, type Guild, PermissionFlagsBits } from 'discord.js';
 import { and, count, eq, gte, lt, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { config } from '@/config';
 import { Injectable, inject } from '@/core';
-import { db, getGuildSettings, schema } from '@/db';
+import { db, getGuildSettings, schema, updateGuildSettings } from '@/db';
+import { logger } from '@/logger';
 import { PanelCatalogService } from './panel-catalog.service';
 
 const dayMs = 24 * 60 * 60 * 1000;
 
 export type ModuleGroup = 'protection' | 'moderation' | 'members' | 'talk';
 export interface ModuleProblem {
-  code: 'missing_channel' | 'no_access' | 'missing_role' | 'role_above' | 'missing_permission';
+  code:
+    | 'missing_channel'
+    | 'no_access'
+    | 'missing_role'
+    | 'role_above'
+    | 'missing_permission'
+    | 'missing_intent';
   /** The channel, role or permission it is about, when it still has a name. */
   detail: string | null;
 }
@@ -32,7 +41,33 @@ interface Definition {
   /** Roles that only have to exist. */
   roles?: (string | null | undefined)[];
   needs?: (keyof typeof PermissionFlagsBits)[];
+  /** Discord tells the bot who joins only with the members intent. */
+  needsJoins?: boolean;
 }
+
+/** The modules one setting turns on. The rest need choices only their command asks for. */
+const switches = { safety: 'safetyEnabled', embeds: 'embedsEnabled' } as const;
+const channelChoices = {
+  logs: 'serverLogChannelId',
+  reports: 'reportsChannelId',
+  welcome: 'welcomeChannelId',
+  suggestions: 'suggestionsChannelId',
+  starboard: 'starboardChannelId',
+} as const;
+const isSwitch = (id: string): id is keyof typeof switches => Object.hasOwn(switches, id);
+const isChannelChoice = (id: string): id is keyof typeof channelChoices =>
+  Object.hasOwn(channelChoices, id);
+
+export const moduleChangeSchema = z.union([
+  z.strictObject({ id: z.string(), on: z.boolean() }),
+  z.strictObject({ id: z.string(), channel: z.string().min(1).nullable() }),
+]);
+
+const textChannels = (guild: Guild | undefined) =>
+  [...(guild?.channels.cache.values() ?? [])]
+    .filter((channel) => channel.type === ChannelType.GuildText)
+    .map(({ id, name }) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
 const ids = (list: Definition['writes']) => (list ?? []).filter((id): id is string => Boolean(id));
 
@@ -59,15 +94,41 @@ export function problemOf(guild: Guild, module: Definition): ModuleProblem | nul
   }
   const needs = gives.length > 0 ? [...(module.needs ?? []), 'ManageRoles' as const] : module.needs;
   const missing = me && needs?.find((name) => !me.permissions.has(PermissionFlagsBits[name]));
-  return missing ? { code: 'missing_permission', detail: missing } : null;
+  if (missing) return { code: 'missing_permission', detail: missing };
+  return module.needsJoins && !config.privilegedIntents
+    ? { code: 'missing_intent', detail: null }
+    : null;
 }
 
-/** What each feature is doing in one server. Setting it up stays in Discord. */
+/** What each feature is doing in one server, and the simple ones turned on and off. */
 @Injectable()
 export class PanelModulesService {
   private readonly catalog = inject(PanelCatalogService);
 
-  async report(client: Client, guildId: string, locale: string, now = Date.now()) {
+  /** Returns the code of the refusal, or null when the change was saved. */
+  async change(guild: Guild, change: z.infer<typeof moduleChangeSchema>): Promise<string | null> {
+    const save = (changes: Parameters<typeof updateGuildSettings>[2]) =>
+      updateGuildSettings(guild.id, guild.preferredLocale, changes);
+    if ('on' in change) {
+      if (!isSwitch(change.id)) return 'not_changeable';
+      await save({ [switches[change.id]]: change.on });
+    } else {
+      if (!isChannelChoice(change.id)) return 'not_changeable';
+      if (change.channel && !textChannels(guild).some(({ id }) => id === change.channel))
+        return 'unknown_channel';
+      await save({ [channelChoices[change.id]]: change.channel });
+    }
+    logger.info({ guild: guild.id, ...change }, 'Panel changed a module');
+    return null;
+  }
+
+  async report(
+    client: Client,
+    guildId: string,
+    locale: string,
+    editable = false,
+    now = Date.now(),
+  ) {
     const s = schema;
     const week = new Date(now - 7 * dayMs);
     const twoWeeks = new Date(now - 14 * dayMs);
@@ -150,6 +211,7 @@ export class PanelModulesService {
         owner: 'AntiraidModule',
         command: 'antiraid config',
         on: Boolean(set?.antiraidJoins),
+        needsJoins: true,
         needs: ['ManageGuild'],
       },
       {
@@ -208,6 +270,7 @@ export class PanelModulesService {
         owner: 'WelcomeModule',
         command: 'welcome channel',
         on: welcome.some(Boolean),
+        needsJoins: true,
         writes: [set?.welcomeChannelId],
         gives: [set?.welcomeRoleId],
       },
@@ -307,6 +370,8 @@ export class PanelModulesService {
 
     return {
       guild: guildId,
+      editable,
+      textChannels: editable ? textChannels(guild) : [],
       modules: definitions.map((module) => ({
         id: module.id,
         group: module.group,
@@ -316,6 +381,11 @@ export class PanelModulesService {
         channels: [...new Set([...ids(module.writes), ...ids(module.reads)])]
           .map((id) => guild?.channels.cache.get(id)?.name)
           .filter((name) => name !== undefined),
+        control: isSwitch(module.id)
+          ? { kind: 'switch' as const }
+          : isChannelChoice(module.id)
+            ? { kind: 'channel' as const, channel: set?.[channelChoices[module.id]] ?? null }
+            : null,
         command: this.localized(module.command, locale),
         uses: uses.get(module.owner) ?? 0,
       })),

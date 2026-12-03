@@ -105,13 +105,24 @@ const row = (id: string, over: Partial<ModuleRow> = {}): ModuleRow => ({
   channels: [],
   command: `/${id} setup`,
   uses: 0,
+  control: null,
   ...over,
 });
 
 export const modulesOf = (guild: string, over: Partial<Modules> = {}): Modules => ({
   guild,
+  editable: true,
+  textChannels: [
+    { id: 'c1', name: 'geral' },
+    { id: 'c2', name: 'equipe' },
+  ],
   modules: [
-    row('safety', { uses: 2 }),
+    row('safety', { uses: 2, control: { kind: 'switch' } }),
+    row('reports', {
+      group: 'moderation',
+      on: false,
+      control: { kind: 'channel', channel: null },
+    }),
     row('honeypot', { on: false }),
     row('embeds', {
       group: 'talk',

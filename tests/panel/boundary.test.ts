@@ -43,8 +43,8 @@ const { PingCommand } = await import('@/modules/ping/commands/ping/ping.command'
 const { MessageFlags } = await import('discord.js');
 const { readFileSync } = await import('node:fs');
 const { liveSetting, writeSettings } = await import('@/core/settings');
-const { authSchema, closeDb, db } = await import('@/db');
-const { eq } = await import('drizzle-orm');
+const { authSchema, closeDb, db, forgetGuildSettings, schema } = await import('@/db');
+const { eq, inArray } = await import('drizzle-orm');
 
 const token = process.env.PANEL_TOKEN;
 const auth = { 'x-panel-token': token ?? '' };
@@ -474,6 +474,7 @@ test('administrators change, moderators read, the rest stay out', async () => {
     ['GET', 'guilds', undefined, 200, 200],
     ['GET', `moderation?guild=${guildB}`, undefined, 200, 200],
     ['GET', `modules?guild=${guildB}`, undefined, 200, 200],
+    ['PUT', `modules?guild=${guildB}`, '{"id":"none","on":true}', 400, 403],
     ['GET', `plugins?guild=${guildB}`, undefined, 200, 200],
     ['GET', `commands?guild=${guildB}`, undefined, 200, 200],
     ['GET', 'settings', undefined, 200, 403],
@@ -499,6 +500,53 @@ test('administrators change, moderators read, the rest stay out', async () => {
       assert.equal(response.status, expected, `${id}: ${method} ${path}`);
     }
     await signOut(id);
+  }
+});
+
+test('an administrator changes modules only in servers they administer', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session('modules', 'owner@example.com');
+  const put = (guild: string, body: unknown, headers: Record<string, string> = { cookie }) =>
+    fetch(`${base}/api/panel/modules?guild=${guild}`, {
+      method: 'PUT',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const read = async (guild: string) =>
+    (await (
+      await fetch(`${base}/api/panel/modules?guild=${guild}`, { headers: { cookie } })
+    ).json()) as { editable: boolean; modules: { id: string; on: boolean }[] };
+  const on = async (guild: string) =>
+    (await read(guild)).modules.find((m) => m.id === 'safety')?.on;
+  const change = { id: 'safety', on: true };
+  try {
+    const refused = await put(guildA, change);
+    assert.equal(refused.status, 403, 'an administrator of Beta is nobody in Alpha');
+    assert.deepEqual(await refused.json(), { error: 'not_admin_here' });
+    assert.equal(await on(guildA), false);
+    assert.equal((await read(guildA)).editable, false);
+
+    assert.equal((await put(guildB, change)).status, 200);
+    assert.equal(await on(guildB), true);
+    assert.equal((await read(guildB)).editable, true);
+
+    for (const body of [
+      {},
+      { id: 'safety' },
+      { id: 'safety', on: 1 },
+      { ...change, channel: null },
+    ])
+      assert.equal((await put(guildB, body)).status, 400, JSON.stringify(body));
+    assert.equal((await put(guildB, { id: 'tickets', on: true })).status, 400);
+
+    assert.equal(await on(guildB), true);
+  } finally {
+    await db.delete(schema.guilds).where(inArray(schema.guilds.id, [guildA, guildB]));
+    for (const guild of [guildA, guildB]) {
+      forgetGuildSettings(guild);
+      await cache.del(`panel:staff:d_modules:${guild}`, `panel:staff:d_modules-mod:${guild}`);
+    }
+    await signOut('modules');
   }
 });
 

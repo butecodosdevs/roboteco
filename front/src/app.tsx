@@ -17,6 +17,7 @@ import type {
   BuiltinsPayload,
   Meta,
   Moderation,
+  ModuleChange,
   Modules,
   Overview,
   Plugin,
@@ -378,6 +379,14 @@ export function App() {
       );
     });
 
+  const changeModule = (change: ModuleChange) =>
+    runAction(`module:${change.id}`, async () => {
+      setModules(
+        await api<Modules>(`/api/panel/modules${guildQuery()}`, { method: 'PUT', body: change }),
+      );
+      showToast(t('toast.moduleSaved', { name: t(`mo.${change.id}` as keyof Dict) }));
+    });
+
   const toggleCommand = (scope: string, code: string, next: boolean) =>
     runAction(`${scope}:${code}`, async () => {
       const path =
@@ -637,7 +646,14 @@ export function App() {
         break;
       case 'modules':
         body = modulesOfGuild ? (
-          <ModulesPage lang={lang} data={modulesOfGuild} t={t} key={modulesOfGuild.guild} />
+          <ModulesPage
+            lang={lang}
+            data={modulesOfGuild}
+            busy={busy}
+            onChange={changeModule}
+            t={t}
+            key={modulesOfGuild.guild}
+          />
         ) : (
           <PageHead
             title={t('mo.error')}

@@ -109,7 +109,7 @@ export class PanelAuthService {
 
   start(): void {
     this.router.publicSegment('auth');
-    this.router.auth(async (request) => (await this.session(request)).level);
+    this.router.auth(async (request, guildId) => (await this.session(request, guildId)).level);
     if (auth) this.router.authHandlerFor(toNodeHandler(auth));
 
     this.router.route('auth', async ({ segments: [action], method, body, request }) => {
@@ -165,7 +165,10 @@ export class PanelAuthService {
     });
   }
 
-  private async session(request: IncomingMessage): Promise<{
+  private async session(
+    request: IncomingMessage,
+    guildId?: string,
+  ): Promise<{
     identity: PanelIdentity | null;
     level: PanelLevel | null;
     refusal: PanelRefusal | null;
@@ -174,7 +177,7 @@ export class PanelAuthService {
     const identity = await this.allowed(request);
     if (!identity) return { ...none, refusal: null };
     // Also on every request: the allowlist says who was invited, Discord says who is still staff.
-    const answer = await this.staff.check(identity.id).catch((error: unknown) => {
+    const answer = await this.staff.check(identity.id, guildId).catch((error: unknown) => {
       reportError(error, { user: identity.id }, 'Panel could not check staff permissions');
       return 'unreachable' as const;
     });

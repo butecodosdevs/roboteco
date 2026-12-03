@@ -25,7 +25,10 @@ export type PanelAuthHandler = (
   request: IncomingMessage,
   response: ServerResponse,
 ) => Promise<void>;
-export type PanelAuthCheck = (request: IncomingMessage) => Promise<PanelLevel | null>;
+export type PanelAuthCheck = (
+  request: IncomingMessage,
+  guildId?: string,
+) => Promise<PanelLevel | null>;
 
 /**
  * Routes, sessions and the public-segment list, as an instance instead of module-level `let`s: the
@@ -69,9 +72,9 @@ export class PanelRouterService {
     return true;
   }
 
-  async sessionLevel(request: Incoming): Promise<PanelLevel | null> {
+  async sessionLevel(request: Incoming, guildId?: string): Promise<PanelLevel | null> {
     if (!this.authCheck) return null;
-    return this.authCheck(request).catch(() => null);
+    return this.authCheck(request, guildId).catch(() => null);
   }
 }
 

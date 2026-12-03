@@ -74,10 +74,17 @@ export interface ModuleRow {
   channels: string[];
   command: string;
   uses: number;
+  /** How the panel changes it; null stays in Discord. */
+  control: { kind: 'switch' } | { kind: 'channel'; channel: string | null } | null;
 }
+
+export type ModuleChange = { id: string; on: boolean } | { id: string; channel: string | null };
 
 export interface Modules {
   guild: string;
+  /** Whether this person administers this server. */
+  editable: boolean;
+  textChannels: { id: string; name: string }[];
   modules: ModuleRow[];
   commands: { week: number; previousWeek: number };
   people: { week: number; previousWeek: number };

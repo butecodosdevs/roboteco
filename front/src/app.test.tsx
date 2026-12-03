@@ -661,3 +661,82 @@ test('a moderator sent to the settings address gets the overview', async () => {
   assert.ok(await screen.findByText('<img src=x>'));
   assert.deepEqual(server.sent('GET', '/api/panel/settings'), []);
 });
+
+// ---- changing modules --------------------------------------------------------
+
+const safety = () => screen.getByRole('switch', { name: pt['mo.safety'] });
+const reportsChannel = () =>
+  screen.getByLabelText<HTMLSelectElement>(pt['mo.channelOf'].replace('{name}', pt['mo.reports']));
+
+test('the switch asks this server for the opposite and shows its answer', async () => {
+  await open();
+  fireEvent.change(picker(), { target: { value: 'g1' } });
+  nav('modules');
+  await screen.findByText('#room-of-g1');
+  server.on('PUT /api/panel/modules', () => {
+    const next = modulesOf('g1');
+    for (const m of next.modules) if (m.id === 'safety') m.on = false;
+    return server.json(200, next);
+  });
+  fireEvent.click(safety());
+  await waitFor(() => assert.equal(safety().getAttribute('aria-checked'), 'false'));
+  const [call] = server.sent('PUT', '/api/panel/modules');
+  assert.deepEqual(call?.body, { id: 'safety', on: false });
+  assert.equal(call?.query.get('guild'), 'g1');
+});
+
+test('choosing a channel sends it, and the empty choice sends none', async () => {
+  await open();
+  nav('modules');
+  await screen.findByText('#room-of-g0');
+  server.on('PUT /api/panel/modules', ({ body }) => {
+    const next = modulesOf('g0');
+    const { channel } = body as { channel: string | null };
+    for (const m of next.modules) if (m.id === 'reports') m.control = { kind: 'channel', channel };
+    return server.json(200, next);
+  });
+  fireEvent.change(reportsChannel(), { target: { value: 'c2' } });
+  await waitFor(() => assert.equal(reportsChannel().value, 'c2'));
+  fireEvent.change(reportsChannel(), { target: { value: '' } });
+  await waitFor(() => assert.equal(reportsChannel().value, ''));
+  assert.deepEqual(
+    server.sent('PUT', '/api/panel/modules').map((c) => c.body),
+    [
+      { id: 'reports', channel: 'c2' },
+      { id: 'reports', channel: null },
+    ],
+  );
+});
+
+test('a refused change keeps the old state and says why', async () => {
+  await open();
+  nav('modules');
+  await screen.findByText('#room-of-g0');
+  server.on('PUT /api/panel/modules', () => server.json(403, { error: 'not_admin_here' }));
+  fireEvent.click(safety());
+  await screen.findByText(new RegExp(pt['err.notAdminHere']), { selector: '.toast' });
+  assert.equal(safety().getAttribute('aria-checked'), 'true');
+});
+
+test('a deleted channel stays selected instead of looking like another one', async () => {
+  await open();
+  const data = modulesOf('g0');
+  for (const m of data.modules)
+    if (m.id === 'reports') m.control = { kind: 'channel', channel: 'gone' };
+  server.on('GET /api/panel/modules', () => server.json(200, data));
+  nav('modules');
+  await screen.findByText('#room-of-g0');
+  assert.equal(reportsChannel().selectedOptions[0]?.textContent, pt['mo.goneChannel']);
+});
+
+test('someone who does not administer the server sees no controls', async () => {
+  await open();
+  server.on('GET /api/panel/modules', () =>
+    server.json(200, modulesOf('g0', { editable: false, textChannels: [] })),
+  );
+  nav('modules');
+  await screen.findByText('#room-of-g0');
+  const main = within(screen.getByRole('main'));
+  assert.equal(main.queryByRole('switch'), null);
+  assert.equal(main.queryByLabelText(pt['mo.channelOf'].replace('{name}', pt['mo.reports'])), null);
+});

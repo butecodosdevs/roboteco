@@ -8,7 +8,7 @@ import { Injectable, inject } from '@/core';
 import { db, schema } from '@/db';
 import { PanelCatalogService } from './panel-catalog.service';
 import { PanelModerationService } from './panel-moderation.service';
-import { PanelModulesService } from './panel-modules.service';
+import { moduleChangeSchema, PanelModulesService } from './panel-modules.service';
 import { PanelRouterService } from './panel-router.service';
 import type { PanelLevel } from './panel-staff.service';
 import { PanelTogglesService } from './panel-toggles.service';
@@ -40,9 +40,10 @@ async function levelOf(
   router: PanelRouterService,
   request: IncomingMessage,
   token?: string,
+  guildId?: string,
 ): Promise<PanelLevel | null> {
   if (token && request.headers['x-panel-token'] === token) return 'admin';
-  return router.sessionLevel(request);
+  return router.sessionLevel(request, guildId);
 }
 
 const total = async (query: Promise<{ total: number }[]>) => (await query)[0]?.total ?? 0;
@@ -371,7 +372,8 @@ export class PanelService {
       json(response, 400, { error: 'no_guild' });
       return true;
     }
-    if (!client.guilds.cache.has(wanted)) {
+    const wantedGuild = client.guilds.cache.get(wanted);
+    if (!wantedGuild) {
       json(response, 404, { error: 'unknown_guild' });
       return true;
     }
@@ -407,12 +409,28 @@ export class PanelService {
     }
 
     if (url.pathname === '/api/panel/modules') {
-      if (method !== 'GET') {
+      if (method !== 'GET' && method !== 'PUT') {
         json(response, 405, { error: 'method_not_allowed' });
         return true;
       }
+      // Unlike the toggles above, this is one server's setup: staff elsewhere is not enough.
+      const editable = (await levelOf(this.router, request, token, wanted)) === 'admin';
+      if (method === 'PUT') {
+        if (!editable) {
+          json(response, 403, { error: 'not_admin_here' });
+          return true;
+        }
+        const refusal = await this.modules.change(
+          wantedGuild,
+          moduleChangeSchema.parse(body ?? {}),
+        );
+        if (refusal) {
+          json(response, 400, { error: refusal });
+          return true;
+        }
+      }
       const locale = discordLocale(url.searchParams.get('locale'));
-      json(response, 200, await this.modules.report(client, wanted, locale));
+      json(response, 200, await this.modules.report(client, wanted, locale, editable));
       return true;
     }
 

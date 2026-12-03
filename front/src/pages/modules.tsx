@@ -3,11 +3,13 @@ import { Card, CardHead, Empty, Metric, PageHead, Stat } from '../components';
 import { change, nf, pl } from '../format';
 import type { Dict, Lang } from '../i18n';
 import { Icon } from '../icons';
-import type { ModuleRow, Modules } from '../types';
+import type { ModuleChange, ModuleRow, Modules } from '../types';
 
 interface Props {
   lang: Lang;
   data: Modules;
+  busy: Record<string, boolean>;
+  onChange: (change: ModuleChange) => void;
   t: (key: keyof Dict, vars?: Record<string, string | number>) => string;
 }
 
@@ -33,7 +35,48 @@ function State({ m, t }: { m: ModuleRow; t: Props['t'] }) {
   return <Stat kind="ok">{m.always ? t('mo.state.always') : t('mo.state.on')}</Stat>;
 }
 
-function Row({ m, lang, t }: { m: ModuleRow; lang: Lang; t: Props['t'] }) {
+function Control({ m, data, busy, onChange, t }: { m: ModuleRow } & Omit<Props, 'lang'>) {
+  if (!data.editable || !m.control) return null;
+  const name = nameOf(m, t);
+  const waiting = busy[`module:${m.id}`] ?? false;
+  if (m.control.kind === 'switch') {
+    return (
+      <button
+        type="button"
+        className={m.on ? 'sw on' : 'sw'}
+        role="switch"
+        aria-checked={m.on}
+        aria-label={name}
+        disabled={waiting}
+        onClick={() => onChange({ id: m.id, on: !m.on })}
+      >
+        <i />
+      </button>
+    );
+  }
+  const chosen = m.control.channel;
+  const gone = chosen && !data.textChannels.some((c) => c.id === chosen);
+  return (
+    <select
+      className="mo-channel"
+      aria-label={t('mo.channelOf', { name })}
+      value={chosen ?? ''}
+      disabled={waiting}
+      onChange={(e) => onChange({ id: m.id, channel: e.target.value || null })}
+    >
+      <option value="">{t('mo.noChannel')}</option>
+      {gone ? <option value={chosen}>{t('mo.goneChannel')}</option> : null}
+      {data.textChannels.map((c) => (
+        <option value={c.id} key={c.id}>
+          #{c.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Row({ m, ...props }: { m: ModuleRow } & Props) {
+  const { lang, t } = props;
   return (
     <div className={m.on ? 'row-item module' : 'row-item module off'}>
       <div className="row-main">
@@ -51,6 +94,7 @@ function Row({ m, lang, t }: { m: ModuleRow; lang: Lang; t: Props['t'] }) {
       </div>
       <div className="row-end">
         <State m={m} t={t} />
+        <Control m={m} {...props} />
       </div>
     </div>
   );
@@ -91,7 +135,7 @@ function UseCard({ modules, lang, t }: { modules: ModuleRow[]; lang: Lang; t: Pr
   );
 }
 
-export function ModulesPage({ lang, data, t }: Props) {
+export function ModulesPage({ lang, data, busy, onChange, t }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const { modules, commands, people } = data;
@@ -209,7 +253,15 @@ export function ModulesPage({ lang, data, t }: Props) {
                 />
                 <div className="rows">
                   {rows.map((m) => (
-                    <Row key={m.id} m={m} lang={lang} t={t} />
+                    <Row
+                      key={m.id}
+                      m={m}
+                      lang={lang}
+                      data={data}
+                      busy={busy}
+                      onChange={onChange}
+                      t={t}
+                    />
                   ))}
                 </div>
               </Card>
@@ -225,7 +277,7 @@ export function ModulesPage({ lang, data, t }: Props) {
           <UseCard modules={modules} lang={lang} t={t} />
         </div>
       </div>
-      <p className="hint">{t('mo.readonly')}</p>
+      <p className="hint">{t(data.editable ? 'mo.editable' : 'mo.readonly')}</p>
     </>
   );
 }

@@ -132,6 +132,16 @@ export const en = {
   'mo.useNone': 'No command used in this period.',
   'mo.readonly':
     'This page only shows. To turn on or adjust, use the command in Discord. Automod rules live in the settings of Discord itself.',
+  'mo.channelOf': 'Choose the channel for {name}',
+  'mo.noChannel': 'No channel',
+  'mo.goneChannel': 'Deleted channel',
+  'mo.editable':
+    "Modules with a switch or a channel list change here. The others, with their command in Discord. Automod rules live in Discord's own settings.",
+  'mo.problem.missing_intent': 'The bot cannot see who joins. Turn on DISCORD_PRIVILEGED_INTENTS.',
+  'err.notAdminHere': 'You are not an administrator of this server.',
+  'err.notChangeable': 'This module only changes with its command in Discord.',
+  'err.unknownChannel': 'That channel no longer exists or is not a text channel.',
+  'toast.moduleSaved': '{name}: saved',
   'mo.error': 'Could not load the modules',
   'mo.g.protection': 'Protection',
   'mo.g.moderation': 'Moderation',

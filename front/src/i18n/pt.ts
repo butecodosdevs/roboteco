@@ -132,6 +132,16 @@ export const pt = {
   'mo.useNone': 'Nenhum comando usado neste período.',
   'mo.readonly':
     'Esta página só mostra. Para ligar ou ajustar, use o comando no Discord. As regras do Automod ficam nas configurações do próprio Discord.',
+  'mo.channelOf': 'Escolher canal de {name}',
+  'mo.noChannel': 'Sem canal',
+  'mo.goneChannel': 'Canal apagado',
+  'mo.editable':
+    'Módulos com botão ou lista de canais mudam aqui. Os outros, pelo comando no Discord. As regras do Automod ficam nas configurações do próprio Discord.',
+  'mo.problem.missing_intent': 'O bot não sabe quem entra. Ligue DISCORD_PRIVILEGED_INTENTS.',
+  'err.notAdminHere': 'Você não é administrador deste servidor.',
+  'err.notChangeable': 'Esse módulo só muda pelo comando no Discord.',
+  'err.unknownChannel': 'Esse canal não existe mais ou não é de texto.',
+  'toast.moduleSaved': '{name}: salvo',
   'mo.error': 'Não consegui carregar os módulos',
   'mo.g.protection': 'Proteção',
   'mo.g.moderation': 'Moderação',

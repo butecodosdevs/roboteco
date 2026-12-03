@@ -37,7 +37,8 @@ export class PanelStaffService {
     this.client = client;
   }
 
-  async check(userId: string): Promise<StaffAnswer> {
+  /** In one server, or the highest level across all of them. */
+  async check(userId: string, guildId?: string): Promise<StaffAnswer> {
     const [account] = await db
       .select({ discordId: authSchema.authAccounts.accountId })
       .from(authSchema.authAccounts)
@@ -51,20 +52,25 @@ export class PanelStaffService {
     if (!account) return 'not_staff';
     if (!this.client) return 'starting';
 
-    const key = `panel:staff:${account.discordId}`;
+    const key = `panel:staff:${account.discordId}${guildId ? `:${guildId}` : ''}`;
     const known = await cache.get(key).catch(() => null);
     if (isAnswer(known)) return known;
 
-    const answer = await this.ask(this.client, account.discordId);
+    const answer = await this.ask(this.client, account.discordId, guildId);
     await cache
       .set(key, answer, 'EX', answer === 'not_staff' ? refusedTtlSeconds : staffTtlSeconds)
       .catch(() => undefined);
     return answer;
   }
 
-  private async ask(client: Client, discordId: string): Promise<PanelLevel | 'not_staff'> {
+  private async ask(
+    client: Client,
+    discordId: string,
+    guildId?: string,
+  ): Promise<PanelLevel | 'not_staff'> {
     let moderates = false;
     for (const guild of client.guilds.cache.values()) {
+      if (guildId && guild.id !== guildId) continue;
       if (guild.ownerId === discordId) return 'admin';
       // Asked fresh: without the members intent, a cached member keeps the roles it lost.
       const member = await guild.members

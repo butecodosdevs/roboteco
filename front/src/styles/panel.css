@@ -2101,3 +2101,16 @@ select:focus-visible {
 .mo-search {
   width: 100%;
 }
+.mo-channel {
+  width: 160px;
+}
+@media (max-width: 600px) {
+  .module .row-end {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .mo-channel {
+    width: 120px;
+  }
+}

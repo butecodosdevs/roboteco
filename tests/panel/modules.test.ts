@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
-import { Collection, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
+import { ChannelType, Collection, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 
 process.env.DATABASE_URL ??= 'postgres://roboteco:roboteco@localhost:5432/roboteco';
 process.env.S3_ENDPOINT ??= 'http://localhost:3900';
@@ -10,6 +10,7 @@ process.env.S3_BUCKET ??= 'roboteco';
 process.env.DISCORD_TOKEN ??= 'x';
 process.env.DISCORD_CLIENT_ID ??= 'x';
 
+const { config } = await import('@/config');
 const { inject, resolveApp } = await import('@/core');
 const { AppModule } = await import('@/app.module');
 const { PanelModulesService } = await import('@/modules/panel/panel-modules.service');
@@ -28,6 +29,8 @@ let channels: Map<string, bigint[]>;
 let roles: Map<string, number>;
 const client = () => {
   const guild = {
+    id: guildA,
+    preferredLocale: 'en-US',
     members: {
       me: { permissions: new PermissionsBitField(mine), roles: { highest: { position: 5 } } },
     },
@@ -35,7 +38,12 @@ const client = () => {
       cache: new Collection(
         [...channels].map(([id, allowed]) => [
           id,
-          { name: `name-${id}`, permissionsFor: () => new PermissionsBitField(allowed) },
+          {
+            id,
+            name: `name-${id}`,
+            type: id.startsWith('voice') ? ChannelType.GuildVoice : ChannelType.GuildText,
+            permissionsFor: () => new PermissionsBitField(allowed),
+          },
         ]),
       ),
     },
@@ -47,6 +55,11 @@ const client = () => {
   };
   return { guilds: { cache: new Collection([[guildA, guild]]) } } as never;
 };
+const change = (body: Parameters<InstanceType<typeof PanelModulesService>['change']>[1]) =>
+  inject(PanelModulesService).change(
+    (client() as { guilds: { cache: Collection<string, never> } }).guilds.cache.first() as never,
+    body,
+  );
 const report = (guild = guildA, locale = 'en-US') =>
   inject(PanelModulesService).report(client(), guild, locale);
 const one = async (id: string) => {
@@ -197,4 +210,70 @@ test('every setup command exists, and is shown in the reader’s language', asyn
   for (const { command } of english) assert.ok(paths.has(command.slice(1)), command);
   const portuguese = (await report(guildA, 'pt-BR')).modules;
   assert.ok(portuguese.some((m, i) => m.command !== english[i]?.command));
+});
+
+test('a switch turns its module on and off, and nothing else', async () => {
+  await set({ reportsChannelId: 'here' });
+  for (const on of [true, false]) {
+    assert.equal(await change({ id: 'safety', on }), null);
+    const modules = (await report()).modules.filter((m) => m.on).map((m) => m.id);
+    assert.deepEqual(modules, [...(on ? ['safety'] : []), 'moderation', 'reports', 'levels']);
+  }
+});
+
+test('choosing a channel turns a module on, and no channel turns it off', async () => {
+  for (const id of ['logs', 'reports', 'welcome', 'suggestions', 'starboard']) {
+    assert.equal(await change({ id, channel: 'here' }), null);
+    assert.deepEqual((await one(id)).channels, ['name-here'], id);
+    assert.equal(await change({ id, channel: null }), null);
+    assert.equal((await one(id)).on, false, id);
+  }
+});
+
+test('turning the welcome channel off keeps the welcome role', async () => {
+  await set({ welcomeChannelId: 'here', welcomeRoleId: 'low' });
+  await change({ id: 'welcome', channel: null });
+  assert.equal((await one('welcome')).on, true);
+});
+
+test('only a text channel of this server can be chosen', async () => {
+  channels.set('voice', all);
+  await set({ reportsChannelId: 'here' });
+  for (const channel of ['voice', 'another-server'])
+    assert.equal(await change({ id: 'reports', channel }), 'unknown_channel');
+  assert.deepEqual((await one('reports')).channels, ['name-here']);
+});
+
+test('a module with more than one choice is refused', async () => {
+  assert.equal(await change({ id: 'antiraid', on: true }), 'not_changeable');
+  assert.equal(await change({ id: 'honeypot', channel: 'here' }), 'not_changeable');
+  assert.equal(await change({ id: 'safety', channel: 'here' }), 'not_changeable');
+  assert.equal(await change({ id: 'constructor', on: true }), 'not_changeable');
+  assert.ok((await report()).modules.every((m) => m.on === m.always));
+});
+
+test('the channel list is only for who can change', async () => {
+  channels.set('voice', all);
+  assert.deepEqual((await report()).textChannels, []);
+  const { textChannels } = await inject(PanelModulesService).report(
+    client(),
+    guildA,
+    'en-US',
+    true,
+  );
+  assert.deepEqual(textChannels, [{ id: 'here', name: 'name-here' }]);
+});
+
+test('welcome without the members intent is a problem, reports do not need it', async () => {
+  const intents = config.privilegedIntents;
+  await set({ welcomeChannelId: 'here', reportsChannelId: 'here' });
+  try {
+    config.privilegedIntents = false;
+    assert.equal((await one('welcome')).problem?.code, 'missing_intent');
+    assert.equal((await one('reports')).problem, null);
+    config.privilegedIntents = true;
+    assert.equal((await one('welcome')).problem, null);
+  } finally {
+    config.privilegedIntents = intents;
+  }
 });
