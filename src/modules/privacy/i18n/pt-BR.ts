@@ -33,5 +33,6 @@ export const privacyPtBR: Messages['privacy'] = {
     cancelled: 'Nada foi apagado.',
     notYours: 'Só quem executou o comando pode confirmar.',
     notAllowed: 'Você precisa da permissão Gerenciar servidor para isso.',
+    failed: 'Algo deu errado e não foi tudo apagado. Tente de novo, e avise a equipe.',
   },
 };

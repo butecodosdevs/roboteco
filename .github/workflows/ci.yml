@@ -66,16 +66,18 @@ jobs:
             exit 0
           fi
           git fetch --no-tags origin "${{ github.base_ref }}"
-          # Files outside front/ and web/: the bot's own code, its tests, its
-          # manifests. `deploy/` and `kustomization.yaml` still count, because the
-          # suite validates the kustomization.
+          # Files outside front/, web/ and services/: the bot's own code, its
+          # tests, its manifests. `deploy/` and `kustomization.yaml` still count,
+          # because the suite validates the kustomization. `services/` is a
+          # separate service's code with its own suite; this workflow does not run
+          # it.
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
-            -- . ':(exclude)front/**' ':(exclude)web/**')
+            -- . ':(exclude)front/**' ':(exclude)web/**' ':(exclude)services/**')
           if [ -n "$changed" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "front-only change; the bot suite has nothing to check"
+            echo "front- or service-only change; the bot suite has nothing to check"
           fi
 
   test:
@@ -149,3 +151,11 @@ jobs:
           rustup target add wasm32-unknown-unknown
           pnpm plugins:build
           pnpm test
+
+  # The political compass service has no job here on purpose. Two checks exist for
+  # this repository and only two: `test` (this file, the bot) and `fe-test`
+  # (`fe-ci.yml`, the panel's front). A per-service suite would be a third check to
+  # keep green for every service added later, and the ruleset does not require it.
+  #
+  # Its tests run locally only, from that directory: `uv run pytest`. They are not
+  # part of any PR check, so a Python change is verified by hand before it is pushed.

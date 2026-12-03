@@ -28,5 +28,6 @@ export const privacyEnUS = {
     cancelled: 'Nothing was deleted.',
     notYours: 'Only the person who ran the command can confirm.',
     notAllowed: 'You need the Manage Server permission to do that.',
+    failed: 'Something went wrong and not everything was deleted. Try again, and tell the staff.',
   },
 } as const;

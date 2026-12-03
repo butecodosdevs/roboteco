@@ -1,6 +1,7 @@
 import { antiraidPtBR } from '@/modules/antiraid/i18n/pt-BR';
 import { automodPtBR } from '@/modules/automod/i18n/pt-BR';
 import { birthdaysPtBR } from '@/modules/birthdays/i18n/pt-BR';
+import { compassPtBR } from '@/modules/compass/i18n/pt-BR';
 import { countingPtBR } from '@/modules/counting/i18n/pt-BR';
 import { customCommandsPtBR } from '@/modules/custom-commands/i18n/pt-BR';
 import { devPtBR } from '@/modules/dev/i18n/pt-BR';
@@ -39,6 +40,7 @@ export const ptBR: Messages = {
     componentExpired: 'Este controle não funciona mais. Execute o comando de novo.',
     commandDisabled: 'Este comando está desligado.',
   },
+  compass: compassPtBR,
   ping: pingPtBR,
   honeypot: honeypotPtBR,
   moderation: moderationPtBR,

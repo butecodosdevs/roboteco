@@ -67,7 +67,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APP: roboteco
   REGISTRY: registry.support.svc.cluster.local:5000
   # The sha the CI approved. In `workflow_run`, `github.sha` is not the commit
   # that fired the event; in `workflow_dispatch` it is the HEAD of the chosen
@@ -86,6 +85,25 @@ jobs:
     # arm64 NATIVE: the node is Oracle ARM and the runner is a pod on it. No QEMU.
     runs-on: vps-arm64
     timeout-minutes: 40
+    # One image per app, each from its own build context: the bot's Dockerfile is at
+    # the root, the compass service's is inside its own directory.
+    strategy:
+      # `runs-on` is ONE pod with ONE dind: two legs building at once compete for the
+      # same disk. Sequenced, the second build also reuses the cache the first warmed.
+      max-parallel: 1
+      # One failing leg must not skip the other, or the cluster would run a new bot
+      # against an old service.
+      fail-fast: false
+      matrix:
+        include:
+          - app: roboteco
+            context: .
+            dockerfile: Dockerfile
+          - app: political-compass
+            context: services/political-compass
+            dockerfile: services/political-compass/Dockerfile
+    env:
+      APP: ${{ matrix.app }}
     steps:
       # `workflow_run` does not inherit the event's commit: without an explicit
       # `ref` the checkout takes the default branch tip at this moment, which may
@@ -125,7 +143,7 @@ jobs:
           docker build --platform linux/arm64 \
             --tag "$REGISTRY/$APP:latest" \
             --tag "$REGISTRY/$APP:$SHA" \
-            --file Dockerfile .
+            --file "${{ matrix.dockerfile }}" "${{ matrix.context }}"
 
       - name: Push and read the digest
         id: push
@@ -231,7 +249,7 @@ jobs:
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git commit -m "deploy: roboteco arm64 image ($SHA) [skip ci]"
+          git commit -m "deploy: $APP arm64 image ($SHA) [skip ci]"
 
           # `IdentitiesOnly` or ssh offers the runner agent's keys first and
           # GitHub refuses on the wrong one before reaching the right one.

@@ -7,6 +7,7 @@ Each concept page has the same shape: **what it is**, **what it's for**, **how i
 - [Getting started](getting-started.md): requirements, Discord app setup, environment variables, scripts.
 - [Architecture](architecture.md): how the pieces fit, and what happens on a slash command.
 - [Running in production](operations/production.md): Docker image, releases, logs, Sentry, health, backups, data lifecycle.
+- [Operating the political compass](operations/political-compass.md): the second Deployment, its secrets, migrations, health probes and outbox.
 
 ## Concepts
 
@@ -27,6 +28,7 @@ Each concept page has the same shape: **what it is**, **what it's for**, **how i
 | [Plugins (WASM)](concepts/plugins.md) | Community plugins in Rust or Go: commands, menus, buttons, forms, events and scheduled runs, acting through permission-checked capabilities in a sandbox |
 | [Plugin package](concepts/plugin-package.md) | where a plugin lives on disk: `plugins/dist/<id>.wasm` plus the `registry.json` entry |
 | [Structure rules](concepts/structure-rules.md) | fixing a failing lint |
+| [Political compass](concepts/political-compass.md) | a second service in Python: signed invites, consent, live sharing and a transactional outbox |
 
 ## Examples from this repository
 
@@ -56,4 +58,5 @@ Each concept page has the same shape: **what it is**, **what it's for**, **how i
 | Limit how often a command can be used | [Commands → cooldowns](concepts/commands.md#cooldowns) |
 | Store new user or server data | [Privacy → module hooks](examples/privacy.md#module-hooks) |
 | Deploy, back up or restore | [Production](operations/production.md) |
+| Add a service in another language | [Political compass](concepts/political-compass.md) |
 | Understand a lint error | [Structure rules](concepts/structure-rules.md#how-it-works) |

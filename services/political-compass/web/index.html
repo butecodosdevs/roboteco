@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <title>Compasso político</title>
+    <link rel="stylesheet" href="political.css" />
+  </head>
+  <body>
+    <div class="sharebar" id="sharebar" data-state="off" hidden>
+      <span class="label"><span class="dot" aria-hidden="true"></span>
+        <span id="sharebar-label">Compartilhamento desativado</span>
+      </span>
+      <button type="button" id="share-toggle" aria-pressed="false">Ativar compartilhamento</button>
+    </div>
+    <p class="sr-only" id="share-status" role="status" aria-live="polite"></p>
+
+    <main class="wrap">
+      <div id="view" aria-live="polite">
+        <div class="skeleton" style="width: 40%; height: 22px; margin-bottom: 14px"></div>
+        <div class="skeleton" style="width: 88%; margin-bottom: 10px"></div>
+        <div class="skeleton" style="width: 72%"></div>
+      </div>
+    </main>
+
+    <script type="module" src="index.js"></script>
+  </body>
+</html>
