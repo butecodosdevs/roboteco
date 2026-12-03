@@ -28,7 +28,12 @@ RUN mkdir -p plugins/dist && for dir in plugins/*/; do \
     done && ls -la plugins/dist
 
 FROM base AS build
+# `front/` is a workspace package, so its manifest has to be here before
+# `pnpm install` or the install silently skips its dependencies (measured: with
+# the manifest absent, `--frozen-lockfile` still exits 0 and installs a partial
+# tree). Only the manifest — the sources are not needed to build the bot.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY front/package.json ./front/package.json
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.json ./
 COPY scripts/build.ts ./scripts/build.ts

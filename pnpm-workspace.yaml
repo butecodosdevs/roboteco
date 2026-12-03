@@ -1,3 +1,6 @@
+packages:
+  - front
+
 allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:

@@ -1,0 +1,99 @@
+name: fe-cd
+
+# Builds the front and commits the result to `web/`, which is what ArgoCD syncs
+# into the `roboteco-web` ConfigMap.
+#
+# ## Why a commit and not an image
+#
+# The front's filenames are fixed (`index.html`, `app.js`, `app.css`), so a ConfigMap
+# update is a file swap the kubelet performs in a running pod in ~60s: no image
+# build, no digest bump, no pod restart. That property is the reason the front is a
+# ConfigMap at all, and hashing the filenames would destroy it.
+#
+# ## Why it can run on a hosted runner
+#
+# Nothing here touches the registry or the cluster. It runs `pnpm build` and pushes
+# a commit with a deploy key scoped to this repository — the same key `cd.yml` uses.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'front/**'
+  # A manual rebuild, for when `web/` needs regenerating without a source change.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fe-cd
+  # No cancel-in-progress: two commits racing on `web/` is exactly the conflict
+  # this workflow must not create.
+  cancel-in-progress: false
+
+jobs:
+  commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Full history: the rebase-and-retry loop below needs to rebase onto whatever
+      # landed while this job was running.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm --filter front run build
+
+      # A build that emits no change means the source edit did not alter the output
+      # (a comment, a rename). Nothing to commit, and that is success, not a failure.
+      - name: Anything to publish?
+        id: diff
+        run: |
+          set -euo pipefail
+          if git diff --quiet web/ && [ -z "$(git ls-files --others --exclude-standard web/)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "web/ is already up to date"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git --no-pager diff --stat web/
+          fi
+
+      - name: Commit web/
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$DEPLOY_KEY" ] || { echo "::error::missing the DEPLOY_KEY secret"; exit 1; }
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A web/
+          git commit -m "deploy: rebuild the panel front from ${{ github.sha }} [skip ci]"
+
+          keyfile=$(mktemp); chmod 600 "$keyfile"
+          printf '%s\n' "$DEPLOY_KEY" > "$keyfile"
+          export GIT_SSH_COMMAND="ssh -i $keyfile -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git remote set-url origin "git@github.com:$GITHUB_REPOSITORY.git"
+
+          # Another merge may have landed while this ran. Rebase and retry rather
+          # than force anything: `main` is protected and a force push is refused.
+          for i in 1 2 3 4; do
+            if git pull --rebase --autostash origin main && git push origin HEAD:main; then
+              echo "web/ published"; exit 0
+            fi
+            echo "push attempt $i failed; retrying after rebase"
+            sleep 5
+          done
+          echo "::error::could not publish web/ after 4 attempts"
+          exit 1
