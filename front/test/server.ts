@@ -1,4 +1,4 @@
-import type { BuiltinGroup, Overview, Plugin } from '../src/types';
+import type { BuiltinGroup, Moderation, Overview, Plugin } from '../src/types';
 
 export interface Call {
   method: string;
@@ -44,6 +44,56 @@ const overview = (leader: string): Overview => ({
   drops: [],
   hubs: [],
   counting: null,
+});
+
+export const moderation = (guild: string, over: Partial<Moderation> = {}): Moderation => ({
+  guild,
+  reports: { open: 2, late: 1, week: 5, weekAnswered: 3, previousWeek: 2 },
+  punishments: { week: 1, previousWeek: 4 },
+  queue: [
+    {
+      id: 1,
+      targetId: '300000000000000001',
+      targetName: `target of ${guild}`,
+      reporterId: '300000000000000003',
+      reporterName: null,
+      channelId: '400000000000000001',
+      channelName: 'general',
+      messageUrl: `https://discord.com/channels/${guild}/400000000000000001/9`,
+      excerpt: '<img src=x>',
+      reason: 'phishing',
+      createdAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+    },
+    {
+      id: 2,
+      targetId: '300000000000000004',
+      targetName: 'bia',
+      reporterId: '300000000000000005',
+      reporterName: 'tom',
+      channelId: null,
+      channelName: null,
+      messageUrl: null,
+      excerpt: null,
+      reason: 'rude profile',
+      createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    },
+  ],
+  casesTotal: 60,
+  cases: [
+    {
+      number: 60,
+      action: 'ban',
+      targetId: '300000000000000001',
+      targetName: 'leo',
+      moderatorId: '300000000000000002',
+      moderatorName: 'mod',
+      reason: 'scam account',
+      createdAt: '2026-01-02T03:04:00Z',
+    },
+  ],
+  byAction: [{ action: 'ban', total: 3 }],
+  byChannel: [{ channelId: '400000000000000001', channelName: 'general', total: 4 }],
+  ...over,
 });
 
 /** The panel API as the front sees it. Every answer can be replaced per test. */
@@ -97,6 +147,8 @@ export function fakeServer({ guilds = ['Alpha', 'Beta'], authenticated = true } 
         });
       case 'GET /api/panel':
         return json(200, overview(`leader of ${query.get('guild')}`));
+      case 'GET /api/panel/moderation':
+        return json(200, moderation(query.get('guild') ?? ''));
       case 'GET /api/panel/plugins':
       case 'POST /api/panel/plugins/refresh':
         return json(200, { plugins: [plugin], usage });

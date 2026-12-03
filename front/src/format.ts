@@ -41,6 +41,22 @@ export const when = (iso: string): string => {
   return `${dd}/${mm} ${d.toTimeString().slice(0, 5)}`;
 };
 
+/** How long, in the largest unit that fits: `8 min`, `3 h`, `2 d`. */
+export const ago = (ms: number, lang: Lang): string => {
+  const minutes = Math.max(0, Math.floor(ms / 60_000));
+  const [value, unit] =
+    minutes < 60
+      ? [minutes, 'minute']
+      : minutes < 1440
+        ? [Math.floor(minutes / 60), 'hour']
+        : [Math.floor(minutes / 1440), 'day'];
+  return value.toLocaleString(locale(lang), { style: 'unit', unit, unitDisplay: 'short' });
+};
+
+/** `+3`, `-2` or `0`. */
+export const change = (value: number, lang: Lang): string =>
+  value.toLocaleString(locale(lang), { signDisplay: 'exceptZero' });
+
 export const storedLang = (): Lang | null => {
   try {
     const raw = localStorage.getItem('lang');

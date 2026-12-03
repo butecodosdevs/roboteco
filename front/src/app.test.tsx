@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { fakeServer } from '../test/server';
+import { fakeServer, moderation } from '../test/server';
 import { App } from './app';
 import { DICT, type Lang } from './i18n';
 
@@ -26,7 +26,7 @@ async function open(options?: Parameters<typeof fakeServer>[0]) {
   if (options?.authenticated !== false && options?.guilds?.length !== 0)
     await screen.findByText(/leader of g0/);
 }
-const nav = (view: 'overview' | 'plugins' | 'commands' | 'settings' | 'about') =>
+const nav = (view: 'overview' | 'moderation' | 'plugins' | 'commands' | 'settings' | 'about') =>
   fireEvent.click(
     within(screen.getByRole('navigation')).getByRole('link', {
       name: new RegExp(`^${pt[`nav.${view}`]}`),
@@ -321,4 +321,132 @@ test('the toast after turning a plugin on says how many commands, with the noun'
   fireEvent.click(await screen.findByRole('button', { name: pt['plug.activate'] }));
   const toast = await screen.findByText(/hello/, { selector: '.toast' });
   assert.ok(toast.textContent?.includes(pt['unit.publishedN']), toast.textContent ?? '');
+});
+
+// ---- moderation ------------------------------------------------------------
+
+test('the queue shows each report, and links only the ones about a message', async () => {
+  await open();
+  nav('moderation');
+  const about = (await screen.findByText('phishing')).closest('tr');
+  const profile = screen.getByText('rude profile').closest('tr');
+  assert.ok(about && profile);
+  assert.ok(within(about).getByText('<img src=x>'), 'the message stays text');
+  assert.ok(within(about).getByText(/300000000000000003/), 'an unknown reporter is shown by id');
+  assert.equal(
+    within(about).getByRole('link').getAttribute('href'),
+    'https://discord.com/channels/g0/400000000000000001/9',
+  );
+  assert.ok(!within(profile).queryByRole('link'));
+  assert.ok(within(profile).getByText(pt['mod.noChannel']));
+});
+
+test('only a wait of an hour or more is marked late', async () => {
+  await open();
+  nav('moderation');
+  const about = (await screen.findByText('phishing')).closest('tr');
+  const profile = screen.getByText('rude profile').closest('tr');
+  assert.ok(about?.querySelector('.wait.late'));
+  assert.ok(profile?.querySelector('.wait') && !profile.querySelector('.late'));
+});
+
+test('the history tab swaps the queue for the cases', async () => {
+  await open();
+  nav('moderation');
+  await screen.findByText('phishing');
+  fireEvent.click(button(pt['mod.tab.cases']));
+  assert.ok(screen.getByText('scam account'));
+  assert.ok(!screen.queryByText('phishing'));
+});
+
+test('the numbers of the week are compared with the week before', async () => {
+  await open();
+  nav('moderation');
+  await screen.findByText('phishing');
+  assert.ok(screen.getByText(/^\+3 /), 'five reports after two');
+  assert.ok(screen.getByText(/^-3 /), 'one punishment after four');
+});
+
+test('a tie names no leading channel', async () => {
+  await open();
+  server.on('GET /api/panel/moderation', () =>
+    server.json(
+      200,
+      moderation('g0', {
+        byChannel: [
+          { channelId: '1', channelName: 'general', total: 4 },
+          { channelId: '2', channelName: 'help', total: 4 },
+        ],
+      }),
+    ),
+  );
+  nav('moderation');
+  assert.ok(await screen.findByText(pt['mod.channels.title']));
+});
+
+test('an empty server says so instead of showing an empty table', async () => {
+  await open();
+  server.on('GET /api/panel/moderation', () =>
+    server.json(
+      200,
+      moderation('g0', {
+        reports: { open: 0, late: 0, week: 0, weekAnswered: 0, previousWeek: 0 },
+        punishments: { week: 0, previousWeek: 0 },
+        queue: [],
+        cases: [],
+        casesTotal: 0,
+        byAction: [],
+        byChannel: [],
+      }),
+    ),
+  );
+  nav('moderation');
+  assert.ok(await screen.findByRole('heading', { name: pt['mod.titleEmpty'] }));
+  assert.ok(!screen.queryByRole('table'));
+});
+
+test('a failed load says why, stops asking, and can be tried again', async () => {
+  await open();
+  server.on('GET /api/panel/moderation', () => server.json(400, { error: 'brand_new_code' }));
+  nav('moderation');
+  assert.ok(await screen.findByText(/brand_new_code/));
+  await later();
+  assert.equal(server.sent('GET', '/api/panel/moderation').length, 1);
+  server.on('GET /api/panel/moderation', () => server.json(200, moderation('g0')));
+  fireEvent.click(button(pt['btn.retry']));
+  assert.ok(await screen.findByText('phishing'));
+});
+
+test('a slow answer for the server just left never shows under the new one', async () => {
+  await open();
+  let release: () => void = () => undefined;
+  const slow = new Promise<void>((done) => {
+    release = done;
+  });
+  server.on('GET /api/panel/moderation', async (call) => {
+    const id = call.query.get('guild') ?? '';
+    if (id === 'g0') await slow;
+    return server.json(200, moderation(id));
+  });
+  nav('moderation');
+  await later();
+  fireEvent.change(picker(), { target: { value: 'g1' } });
+  assert.ok(await screen.findByText(/target of g1/));
+  await act(async () => release());
+  await later();
+  assert.ok(await screen.findByText(/target of g1/));
+  assert.ok(!screen.queryByText(/target of g0/));
+});
+
+test('the open page refreshes the queue, other pages do not ask for it', async () => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  await open();
+  await act(async () => mock.timers.tick(15_000));
+  await later();
+  assert.equal(server.sent('GET', '/api/panel/moderation').length, 0);
+  nav('moderation');
+  await screen.findByText('phishing');
+  const before = server.sent('GET', '/api/panel/moderation').length;
+  await act(async () => mock.timers.tick(15_000));
+  await waitFor(() => assert.equal(server.sent('GET', '/api/panel/moderation').length, before + 1));
 });

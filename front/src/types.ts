@@ -38,6 +38,31 @@ export interface CaseRow {
   createdAt: string;
 }
 
+export interface Report {
+  id: number;
+  targetId: string;
+  targetName: string | null;
+  reporterId: string;
+  reporterName: string | null;
+  channelId: string | null;
+  channelName: string | null;
+  messageUrl: string | null;
+  excerpt: string | null;
+  reason: string;
+  createdAt: string;
+}
+
+export interface Moderation {
+  guild: string;
+  reports: { open: number; late: number; week: number; weekAnswered: number; previousWeek: number };
+  punishments: { week: number; previousWeek: number };
+  queue: Report[];
+  casesTotal: number;
+  cases: CaseRow[];
+  byAction: { action: string; total: number }[];
+  byChannel: { channelId: string; channelName: string | null; total: number }[];
+}
+
 export interface Leader {
   userId: string;
   name: string | null;

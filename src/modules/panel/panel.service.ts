@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Injectable, inject } from '@/core';
 import { db, schema } from '@/db';
 import { PanelCatalogService } from './panel-catalog.service';
+import { PanelModerationService } from './panel-moderation.service';
 import { PanelRouterService } from './panel-router.service';
 import { PanelTogglesService } from './panel-toggles.service';
 import { PanelUsageService } from './panel-usage.service';
@@ -239,6 +240,7 @@ export class PanelService {
   private readonly catalog = inject(PanelCatalogService);
   private readonly toggles = inject(PanelTogglesService);
   private readonly usage = inject(PanelUsageService);
+  private readonly moderation = inject(PanelModerationService);
 
   /** Built-in commands grouped by the module that declared them, with the panel's toggles. */
   private async builtInModules(guildId: string | undefined, locale: string | null) {
@@ -303,7 +305,7 @@ export class PanelService {
       return true;
     }
 
-    if (head && head !== 'guilds' && head !== 'commands' && head !== 'usage') {
+    if (head && !['guilds', 'commands', 'usage', 'moderation'].includes(head)) {
       const route = this.router.get(head);
       if (!route) {
         json(response, 404, { error: 'unknown_route' });
@@ -390,6 +392,15 @@ export class PanelService {
     if (url.pathname === '/api/panel/usage') {
       const days = Math.min(Math.max(Number(url.searchParams.get('days') ?? 30), 1), 365);
       json(response, 200, await this.usage.report(wanted, days));
+      return true;
+    }
+
+    if (url.pathname === '/api/panel/moderation') {
+      if (method !== 'GET') {
+        json(response, 405, { error: 'method_not_allowed' });
+        return true;
+      }
+      json(response, 200, await this.moderation.report(client, wanted));
       return true;
     }
 

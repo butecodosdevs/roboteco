@@ -145,7 +145,12 @@ test('the panel html is public and the session gate refuses without one', async 
 test('a guild the bot is not in is refused', async () => {
   // The review reproduced this: the guild came from the query string and was used unchecked, so
   // any panel user could read another server's cases and their private reason.
-  for (const path of ['/api/panel', '/api/panel/commands', '/api/panel/usage']) {
+  for (const path of [
+    '/api/panel',
+    '/api/panel/commands',
+    '/api/panel/usage',
+    '/api/panel/moderation',
+  ]) {
     assert.equal(
       (await fetch(`${base}${path}?guild=999999999999999999`, { headers: auth })).status,
       404,

@@ -6,6 +6,7 @@ import type { Dict, Lang } from './i18n';
 import { createI18n } from './i18n/t';
 import { Icon } from './icons';
 import { AboutPage } from './pages/about';
+import { ModerationPage } from './pages/moderation';
 import { OverviewPage } from './pages/overview';
 import { CommandsPage, PluginsPage } from './pages/plugins';
 import { SettingsPage } from './pages/settings';
@@ -14,6 +15,7 @@ import type {
   BuiltinGroup,
   BuiltinsPayload,
   Meta,
+  Moderation,
   Overview,
   Plugin,
   PluginsPayload,
@@ -21,10 +23,11 @@ import type {
   Usage,
 } from './types';
 
-type View = 'overview' | 'plugins' | 'commands' | 'settings' | 'about';
+type View = 'overview' | 'moderation' | 'plugins' | 'commands' | 'settings' | 'about';
 
 const NAV: { view: View; group?: 'server' | 'platform' }[] = [
   { view: 'overview', group: 'server' },
+  { view: 'moderation', group: 'server' },
   { view: 'plugins', group: 'platform' },
   { view: 'commands', group: 'platform' },
   { view: 'settings', group: 'platform' },
@@ -40,6 +43,8 @@ export function App() {
   const [view, setView] = useState<View>('overview');
   const [meta, setMeta] = useState<Meta | null>(null);
   const [data, setData] = useState<Overview | null>(null);
+  const [moderation, setModeration] = useState<Moderation | null>(null);
+  const [moderationError, setModerationError] = useState<string | null>(null);
   const [plugins, setPlugins] = useState<Plugin[] | null>(null);
   const [pluginError, setPluginError] = useState<string | null>(null);
   const [builtins, setBuiltins] = useState<BuiltinGroup[] | null>(null);
@@ -73,6 +78,8 @@ export function App() {
     setMeta(null);
     setGuild(null);
     setData(null);
+    setModeration(null);
+    setModerationError(null);
     setPlugins(null);
     setBuiltins(null);
     setUsage(null);
@@ -121,6 +128,17 @@ export function App() {
 
   const loadGuild = useCallback(async () => {
     setData(await api<Overview>(`/api/panel?guild=${encodeURIComponent(guild ?? '')}`));
+  }, [api, guild]);
+
+  const loadModeration = useCallback(async () => {
+    try {
+      setModeration(
+        await api<Moderation>(`/api/panel/moderation?guild=${encodeURIComponent(guild ?? '')}`),
+      );
+      setModerationError(null);
+    } catch (err) {
+      setModerationError((err as Error).message);
+    }
   }, [api, guild]);
 
   const loadPlugins = useCallback(async () => {
@@ -207,10 +225,25 @@ export function App() {
   // the first visit and the cached value is reused afterwards.
   useEffect(() => {
     if (!guild) return;
+    // An answer for the server just left must not stay under the new one's name.
+    if (view === 'moderation' && moderation?.guild !== guild && !moderationError)
+      void loadModeration();
     if (view === 'plugins' && plugins === null) void loadPlugins();
     if (view === 'commands' && builtins === null) void loadBuiltins();
     if (view === 'settings' && settings === null) void loadSettings();
-  }, [guild, view, plugins, builtins, settings, loadPlugins, loadBuiltins, loadSettings]);
+  }, [
+    guild,
+    view,
+    moderation,
+    moderationError,
+    plugins,
+    builtins,
+    settings,
+    loadModeration,
+    loadPlugins,
+    loadBuiltins,
+    loadSettings,
+  ]);
 
   // The footer's ping and the guild list go stale; 15s and never on the settings
   // page, where a re-render would fight the inputs.
@@ -222,7 +255,7 @@ export function App() {
         .then(async (next) => {
           if (stopped) return;
           setMeta((old) => old && { ...next, session: old.session });
-          await loadGuild();
+          await Promise.all([loadGuild(), view === 'moderation' ? loadModeration() : null]);
         })
         .catch(() => null);
     }, 15000);
@@ -230,12 +263,14 @@ export function App() {
       stopped = true;
       clearInterval(timer);
     };
-  }, [meta, guild, view, api, loadGuild]);
+  }, [meta, guild, view, api, loadGuild, loadModeration]);
 
   const switchGuild = async (id: string) => {
     if (!id || id === guild) return;
     setGuild(id);
     setData(null);
+    setModeration(null);
+    setModerationError(null);
     setPlugins(null);
     setBuiltins(null);
     setUsage(null);
@@ -514,11 +549,13 @@ export function App() {
     </label>
   );
 
+  const ofGuild = moderation && moderation.guild === guild ? moderation : null;
   let body: ReactNode;
   if (
     !meta ||
     (current &&
       ((view === 'overview' && !data) ||
+        (view === 'moderation' && !ofGuild && !moderationError) ||
         (view === 'plugins' && !plugins && !pluginError) ||
         (view === 'settings' && !settings)))
   ) {
@@ -527,6 +564,21 @@ export function App() {
     body = <PageHead title={t('nogs.title')} lede={t('nogs.lede')} />;
   } else {
     switch (view) {
+      case 'moderation':
+        body = ofGuild ? (
+          <ModerationPage lang={lang} data={ofGuild} t={t} key={ofGuild.guild} />
+        ) : (
+          <PageHead
+            title={t('mod.error')}
+            lede={moderationError ?? ''}
+            actions={
+              <button type="button" className="btn" onClick={() => void loadModeration()}>
+                {t('btn.retry')}
+              </button>
+            }
+          />
+        );
+        break;
       case 'plugins':
         body = (
           <PluginsPage
@@ -593,7 +645,7 @@ export function App() {
         <nav className="nav">
           {NAV.map((item, index) => (
             <span key={item.view}>
-              {item.group === 'server' ? <i>{t('nav.server')}</i> : null}
+              {item.group === 'server' && index === 0 ? <i>{t('nav.server')}</i> : null}
               {item.group === 'platform' && NAV[index - 1]?.group === 'server' ? (
                 <i>{t('nav.platform')}</i>
               ) : null}
@@ -610,6 +662,9 @@ export function App() {
                   <Icon name={item.view} size={16} />
                 </span>
                 <span className="lbl">{t(`nav.${item.view}` as keyof Dict)}</span>
+                {item.view === 'moderation' && data?.counters.openReports ? (
+                  <span className="count">{nf(data.counters.openReports, lang)}</span>
+                ) : null}
                 {item.view === 'plugins' ? (
                   <span className="count">
                     {nf(plugins?.length ?? meta?.plugins?.length ?? 0, lang)}

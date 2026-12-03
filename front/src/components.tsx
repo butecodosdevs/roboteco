@@ -209,10 +209,11 @@ export function Skeleton({ view }: { view: string }) {
     );
   }
   const overview = view === 'overview';
+  const metrics = overview || view === 'moderation';
   return (
     <>
       <SkHead />
-      {overview ? <SkMetrics /> : null}
+      {metrics ? <SkMetrics /> : null}
       <div className="cols">
         <div className="stack">
           <SkList rows={4} />

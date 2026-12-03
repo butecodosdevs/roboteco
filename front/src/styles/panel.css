@@ -1898,3 +1898,95 @@ select:focus-visible {
     padding: 20px 0 16px;
   }
 }
+
+/* ---------- Moderation ---------- */
+
+.seg {
+  display: inline-flex;
+  margin: 0;
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.seg button {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.seg button[aria-pressed="true"] {
+  background: var(--surface-3);
+  color: var(--text);
+  font-weight: 500;
+}
+.rep-reason {
+  display: block;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.rep-who {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.quote {
+  margin: 4px 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--line-2);
+  color: var(--text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wait {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wait.late {
+  color: var(--red);
+}
+.stacked .btn {
+  white-space: nowrap;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .stacked table,
+  .stacked tbody,
+  .stacked tr,
+  .stacked td {
+    display: block;
+  }
+  .stacked thead {
+    display: none;
+  }
+  .stacked tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .stacked tr:last-child {
+    border-bottom: 0;
+  }
+  .stacked td,
+  .stacked td.r,
+  .stacked td:first-child,
+  .stacked td:last-child {
+    padding: 4px 0;
+    border: 0;
+    text-align: left;
+  }
+  .stacked td:empty {
+    display: none;
+  }
+}
