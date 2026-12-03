@@ -1,0 +1,180 @@
+import type { BuiltinGroup, Overview, Plugin } from '../src/types';
+
+export interface Call {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  body: unknown;
+}
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+
+const overview = (leader: string): Overview => ({
+  counters: {
+    cases: 1,
+    openTickets: 0,
+    openReports: 0,
+    pendingSuggestions: 0,
+    liveGiveaways: 0,
+    feeds: 0,
+    failingFeeds: 0,
+    leveledMembers: 1,
+    commands: 0,
+    selfRoles: 0,
+    birthdays: 0,
+    invites: 0,
+    scheduledPosts: 0,
+    starboardEntries: 0,
+  },
+  cases: [
+    {
+      number: 7,
+      action: 'ban',
+      targetId: '300000000000000001',
+      targetName: null,
+      moderatorId: '300000000000000002',
+      moderatorName: 'mod',
+      reason: '<img src=x>',
+      createdAt: '2026-01-02T03:04:00Z',
+    },
+  ],
+  leaders: [{ userId: '1', name: leader, xp: 10, level: 1 }],
+  byAction: [{ action: 'ban', total: 1 }],
+  feeds: [],
+  drops: [],
+  hubs: [],
+  counting: null,
+});
+
+/** The panel API as the front sees it. Every answer can be replaced per test. */
+export function fakeServer({ guilds = ['Alpha', 'Beta'], authenticated = true } = {}) {
+  const calls: Call[] = [];
+  const plugin: Plugin = {
+    id: 'hello',
+    version: '1.0.0',
+    wasm: 'plugins/dist/hello.wasm',
+    source: null,
+    enabled: false,
+    present: true,
+    loaded: false,
+    failure: null,
+    uses: 0,
+    permissions: [],
+    required: [],
+    allowedHosts: [],
+    autocompletes: false,
+    commands: [{ code: 'hello', name: 'hello', description: 'says hi', uses: 0, disabled: false }],
+  };
+  const modules: BuiltinGroup[] = [
+    {
+      module: 'PingModule',
+      uses: 0,
+      commands: [{ code: 'ping', name: 'ping', description: 'latency', uses: 0, disabled: false }],
+    },
+  ];
+  const usage = { total: 0, members: 0, series: [], commands: [] };
+  const overrides = new Map<string, (call: Call) => Response | Promise<Response>>();
+
+  const answer = (call: Call): Response => {
+    const { method, path, query, body } = call;
+    const enabled = (body as { enabled?: boolean } | undefined)?.enabled;
+    switch (`${method} ${path}`) {
+      case 'GET /api/panel/auth/status':
+        return json(200, {
+          authenticated,
+          ready: true,
+          secret: true,
+          discord: true,
+          allowlist: 1,
+          user: authenticated ? { email: 'owner@example.com' } : null,
+        });
+      case 'GET /api/panel/guilds':
+        return json(200, {
+          bot: { tag: 'bot#0001', avatar: null },
+          ping: 42,
+          guilds: guilds.map((name, i) => ({ id: `g${i}`, name, icon: null, members: 5 })),
+          plugins: [],
+        });
+      case 'GET /api/panel':
+        return json(200, overview(`leader of ${query.get('guild')}`));
+      case 'GET /api/panel/plugins':
+      case 'POST /api/panel/plugins/refresh':
+        return json(200, { plugins: [plugin], usage });
+      case 'PUT /api/panel/plugins/hello':
+        return json(200, {
+          plugins: [{ ...plugin, enabled, loaded: enabled }],
+          usage,
+          deployed: { plugin: 3 },
+        });
+      case 'PUT /api/panel/plugins/hello/commands':
+        return json(200, {
+          plugins: [
+            { ...plugin, commands: plugin.commands.map((c) => ({ ...c, disabled: !enabled })) },
+          ],
+          usage,
+        });
+      case 'GET /api/panel/commands':
+        return json(200, { modules });
+      case 'PUT /api/panel/commands':
+        return json(200, {
+          modules: modules.map((m) => ({
+            ...m,
+            commands: m.commands.map((c) => ({ ...c, disabled: !enabled })),
+          })),
+        });
+      case 'GET /api/panel/usage':
+        return json(200, usage);
+      case 'GET /api/panel/settings':
+      case 'PUT /api/panel/settings':
+        return json(200, {
+          fields: [
+            {
+              key: 'DISCORD_TOKEN',
+              value: '••••',
+              secret: true,
+              writable: true,
+              active: true,
+              restart: true,
+            },
+            {
+              key: 'LOG_LEVEL',
+              value: 'info',
+              secret: false,
+              writable: true,
+              active: true,
+              restart: true,
+            },
+          ],
+        });
+      case 'GET /api/panel/auth/access':
+        return json(200, { emails: ['owner@example.com'] });
+      case 'POST /api/panel/auth/logout':
+        return json(200, {});
+      default:
+        return json(404, { error: 'unknown_route' });
+    }
+  };
+
+  const fetchImpl = async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost');
+    const call: Call = {
+      method: init?.method ?? 'GET',
+      path: url.pathname,
+      query: url.searchParams,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    };
+    calls.push(call);
+    const override = overrides.get(`${call.method} ${call.path}`);
+    return override ? override(call) : answer(call);
+  };
+
+  return {
+    calls,
+    fetchImpl: fetchImpl as typeof fetch,
+    on: (route: string, reply: (call: Call) => Response | Promise<Response>) =>
+      overrides.set(route, reply),
+    sent: (method: string, path: string) =>
+      calls.filter((c) => c.method === method && c.path === path),
+    json,
+  };
+}
