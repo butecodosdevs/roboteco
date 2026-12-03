@@ -24,6 +24,8 @@ process.env.PANEL_SECRET ??= 'panel-check-secret-0123456789abcdef';
 process.env.PANEL_URL = 'http://127.0.0.1:4399';
 process.env.PANEL_ALLOWED_EMAILS ??= 'owner@example.com';
 process.env.DISCORD_CLIENT_SECRET ??= 'check-client-secret';
+// The restart route is called for real: without this it would stop the container it runs in.
+delete process.env.ROBOTECO_RESTART;
 // Never touch the real panel/settings.json: this check edits the allowlist on purpose.
 process.env.ROBOTECO_SETTINGS_PATH = `${tmpdir()}/roboteco-panel-check-${process.pid}.json`;
 process.env.ROBOTECO_TOGGLES_PATH = `${tmpdir()}/roboteco-panel-toggles-${process.pid}.json`;
@@ -127,7 +129,7 @@ const session = async (
   id: string,
   email: string,
   verified = true,
-  permissions = PermissionFlagsBits.ModerateMembers,
+  permissions: bigint = PermissionFlagsBits.ManageGuild,
 ) => {
   await db
     .insert(authSchema.authUsers)
@@ -452,27 +454,77 @@ test('static files are limited to the web folder', async () => {
   assert.equal((await fetch(`${base}/server.js`)).status, 404, 'only known extensions');
 });
 
-test('only administrators and moderators get in, even from the allowlist', async () => {
+test('administrators change, moderators read, the rest stay out', async () => {
   writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
-  const cases: [string, bigint, number][] = [
-    ['administrator', PermissionFlagsBits.Administrator, 200],
-    ['manager', PermissionFlagsBits.ManageGuild, 200],
-    ['timeouts', PermissionFlagsBits.ModerateMembers, 200],
-    ['kicks', PermissionFlagsBits.KickMembers, 200],
-    ['bans', PermissionFlagsBits.BanMembers, 200],
-    ['helper', PermissionFlagsBits.ManageMessages, 401],
-    ['member', PermissionFlagsBits.SendMessages, 401],
+  const people: [string, bigint, 'admin' | 'moderator' | null][] = [
+    ['administrator', PermissionFlagsBits.Administrator, 'admin'],
+    ['manager', PermissionFlagsBits.ManageGuild, 'admin'],
+    ['timeouts', PermissionFlagsBits.ModerateMembers, 'moderator'],
+    ['kicks', PermissionFlagsBits.KickMembers, 'moderator'],
+    ['bans', PermissionFlagsBits.BanMembers, 'moderator'],
+    ['helper', PermissionFlagsBits.ManageMessages, null],
+    ['member', PermissionFlagsBits.SendMessages, null],
   ];
-  for (const [id, permissions, expected] of cases) {
+  const empty = '{"commands":[],"enabled":false}';
+  // Bodies that change nothing, so an administrator's answer proves the gate opened and no more.
+  const requests: [string, string, string | undefined, number, number][] = [
+    ['GET', 'guilds', undefined, 200, 200],
+    ['GET', `moderation?guild=${guildB}`, undefined, 200, 200],
+    ['GET', `plugins?guild=${guildB}`, undefined, 200, 200],
+    ['GET', `commands?guild=${guildB}`, undefined, 200, 200],
+    ['GET', 'settings', undefined, 200, 403],
+    ['GET', 'auth/access', undefined, 200, 403],
+    ['PUT', 'auth/access', '{"emails":["owner@example.com"]}', 200, 403],
+    ['PUT', 'settings', '{"LOG_LEVEL":"info"}', 200, 403],
+    ['PATCH', 'settings', '{"LOG_LEVEL":"info"}', 200, 403],
+    ['POST', 'settings', '{"action":"restart"}', 200, 403],
+    ['PUT', `commands?guild=${guildB}`, empty, 200, 403],
+    ['PUT', `plugins/hello/commands?guild=${guildB}`, empty, 400, 403],
+    ['PUT', `plugins/hello?guild=${guildB}`, '{"permissions":[]}', 400, 403],
+    ['DELETE', `plugins/hello?guild=${guildB}`, undefined, 405, 403],
+  ];
+  for (const [id, permissions, level] of people) {
     const cookie = await session(id, 'owner@example.com', true, permissions);
-    for (const path of ['guilds', 'settings', 'auth/access', `moderation?guild=${guildB}`])
-      assert.equal(
-        (await fetch(`${base}/api/panel/${path}`, { headers: { cookie } })).status,
-        expected,
-        `${id} on ${path}`,
-      );
+    for (const [method, path, body, admin, moderator] of requests) {
+      const response = await fetch(`${base}/api/panel/${path}`, {
+        method,
+        headers: { cookie, ...(body && { 'content-type': 'application/json' }) },
+        body,
+      });
+      const expected = level === 'admin' ? admin : level === 'moderator' ? moderator : 401;
+      assert.equal(response.status, expected, `${id}: ${method} ${path}`);
+    }
     await signOut(id);
   }
+});
+
+test('a moderator can still sign out', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session(
+    'leaving',
+    'owner@example.com',
+    true,
+    PermissionFlagsBits.BanMembers,
+  );
+  const ask = async (path: string, method = 'GET') =>
+    (await fetch(`${base}/api/panel/${path}`, { method, headers: { cookie } })).status;
+  assert.equal(await ask('guilds'), 200);
+  assert.equal(await ask('auth/logout', 'POST'), 200);
+  assert.equal(await ask('guilds'), 401);
+  await signOut('leaving');
+});
+
+test('an administrator demoted to moderator loses the changes, not the panel', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session('lowered', 'owner@example.com');
+  const ask = async (path: string) =>
+    (await fetch(`${base}/api/panel/${path}`, { headers: { cookie } })).status;
+  assert.equal(await ask('settings'), 200);
+  roles.set('d_lowered', PermissionFlagsBits.KickMembers);
+  await cache.del('panel:staff:d_lowered');
+  assert.equal(await ask('settings'), 403);
+  assert.equal(await ask('guilds'), 200);
+  await signOut('lowered');
 });
 
 test('the login screen learns why a session was refused', async () => {

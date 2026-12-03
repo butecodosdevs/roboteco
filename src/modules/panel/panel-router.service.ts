@@ -1,6 +1,7 @@
 import type { IncomingMessage as Incoming, IncomingMessage, ServerResponse } from 'node:http';
 import type { Client } from 'discord.js';
 import { Injectable } from '@/core';
+import type { PanelLevel } from './panel-staff.service';
 
 export interface PanelRequest {
   segments: string[];
@@ -24,7 +25,7 @@ export type PanelAuthHandler = (
   request: IncomingMessage,
   response: ServerResponse,
 ) => Promise<void>;
-export type PanelAuthCheck = (request: IncomingMessage) => Promise<boolean>;
+export type PanelAuthCheck = (request: IncomingMessage) => Promise<PanelLevel | null>;
 
 /**
  * Routes, sessions and the public-segment list, as an instance instead of module-level `let`s: the
@@ -68,9 +69,9 @@ export class PanelRouterService {
     return true;
   }
 
-  async sessionValid(request: Incoming): Promise<boolean> {
-    if (!this.authCheck) return false;
-    return this.authCheck(request).catch(() => false);
+  async sessionLevel(request: Incoming): Promise<PanelLevel | null> {
+    if (!this.authCheck) return null;
+    return this.authCheck(request).catch(() => null);
   }
 }
 

@@ -4,9 +4,8 @@ import { cache } from '@/cache';
 import { Injectable } from '@/core';
 import { authSchema, db } from '@/db';
 
-/** Administrators pass every check, and so does the server owner. */
-const staffPermissions = [
-  PermissionFlagsBits.ManageGuild,
+/** Administrators pass every check, and the server owner is one. */
+const moderatorPermissions = [
   PermissionFlagsBits.ModerateMembers,
   PermissionFlagsBits.KickMembers,
   PermissionFlagsBits.BanMembers,
@@ -22,7 +21,12 @@ const unknown = new Set<number | string>([
   RESTJSONErrorCodes.UnknownUser,
 ]);
 
-export type StaffAnswer = 'staff' | 'not_staff' | 'starting';
+/** Moderators read; administrators also change what the panel controls. */
+export type PanelLevel = 'admin' | 'moderator';
+export type StaffAnswer = PanelLevel | 'not_staff' | 'starting';
+
+const isAnswer = (value: string | null): value is PanelLevel | 'not_staff' =>
+  value === 'admin' || value === 'moderator' || value === 'not_staff';
 
 /** Whether a signed-in account is an administrator or moderator of a server the bot is in. */
 @Injectable()
@@ -49,18 +53,19 @@ export class PanelStaffService {
 
     const key = `panel:staff:${account.discordId}`;
     const known = await cache.get(key).catch(() => null);
-    if (known !== null) return known === '1' ? 'staff' : 'not_staff';
+    if (isAnswer(known)) return known;
 
-    const staff = await this.ask(this.client, account.discordId);
+    const answer = await this.ask(this.client, account.discordId);
     await cache
-      .set(key, staff ? '1' : '0', 'EX', staff ? staffTtlSeconds : refusedTtlSeconds)
+      .set(key, answer, 'EX', answer === 'not_staff' ? refusedTtlSeconds : staffTtlSeconds)
       .catch(() => undefined);
-    return staff ? 'staff' : 'not_staff';
+    return answer;
   }
 
-  private async ask(client: Client, discordId: string): Promise<boolean> {
+  private async ask(client: Client, discordId: string): Promise<PanelLevel | 'not_staff'> {
+    let moderates = false;
     for (const guild of client.guilds.cache.values()) {
-      if (guild.ownerId === discordId) return true;
+      if (guild.ownerId === discordId) return 'admin';
       // Asked fresh: without the members intent, a cached member keeps the roles it lost.
       const member = await guild.members
         .fetch({ user: discordId, force: true })
@@ -68,8 +73,10 @@ export class PanelStaffService {
           if (error instanceof DiscordAPIError && unknown.has(error.code)) return null;
           throw error;
         });
-      if (member && staffPermissions.some((flag) => member.permissions.has(flag))) return true;
+      if (!member) continue;
+      if (member.permissions.has(PermissionFlagsBits.ManageGuild)) return 'admin';
+      moderates ||= moderatorPermissions.some((flag) => member.permissions.has(flag));
     }
-    return false;
+    return moderates ? 'moderator' : 'not_staff';
   }
 }

@@ -9,6 +9,7 @@ import { db, schema } from '@/db';
 import { PanelCatalogService } from './panel-catalog.service';
 import { PanelModerationService } from './panel-moderation.service';
 import { PanelRouterService } from './panel-router.service';
+import type { PanelLevel } from './panel-staff.service';
 import { PanelTogglesService } from './panel-toggles.service';
 import { PanelUsageService } from './panel-usage.service';
 
@@ -34,13 +35,13 @@ const json = (response: ServerResponse, status: number, body: unknown, headers =
 };
 
 /** Cookies come from Better Auth; the header is what scripts and CI send. */
-async function authorized(
+async function levelOf(
   router: PanelRouterService,
   request: IncomingMessage,
   token?: string,
-): Promise<boolean> {
-  if (token && request.headers['x-panel-token'] === token) return true;
-  return router.sessionValid(request);
+): Promise<PanelLevel | null> {
+  if (token && request.headers['x-panel-token'] === token) return 'admin';
+  return router.sessionLevel(request);
 }
 
 const total = async (query: Promise<{ total: number }[]>) => (await query)[0]?.total ?? 0;
@@ -300,9 +301,17 @@ export class PanelService {
 
     const [head, ...segments] = url.pathname.split('/').filter(Boolean).slice(2);
 
-    if (!this.router.isPublic(head) && !(await authorized(this.router, request, token))) {
-      json(response, 401, { error: 'unauthorized' });
-      return true;
+    if (!this.router.isPublic(head)) {
+      const level = await levelOf(this.router, request, token);
+      if (!level) {
+        json(response, 401, { error: 'unauthorized' });
+        return true;
+      }
+      // One rule for every route, so a new one starts closed to moderators instead of open.
+      if (level !== 'admin' && (method !== 'GET' || head === 'settings')) {
+        json(response, 403, { error: 'admin_only' });
+        return true;
+      }
     }
 
     if (head && !['guilds', 'commands', 'usage', 'moderation'].includes(head)) {

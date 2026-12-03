@@ -11,7 +11,7 @@ import { liveSetting, writeSettings } from '@/core/settings';
 import { authSchema, db } from '@/db';
 import { reportError } from '@/logger';
 import { PanelRouterService } from './panel-router.service';
-import { PanelStaffService, type StaffAnswer } from './panel-staff.service';
+import { type PanelLevel, PanelStaffService, type StaffAnswer } from './panel-staff.service';
 
 export interface PanelIdentity {
   id: string;
@@ -21,7 +21,7 @@ export interface PanelIdentity {
 }
 
 /** Why a valid session is refused, for the login screen. */
-export type PanelRefusal = Exclude<StaffAnswer, 'staff'> | 'unreachable';
+export type PanelRefusal = Exclude<StaffAnswer, PanelLevel> | 'unreachable';
 
 /** Discord only, and only for the addresses in PANEL_ALLOWED_EMAILS. */
 export const allowedEmails = (): string[] =>
@@ -109,15 +109,16 @@ export class PanelAuthService {
 
   start(): void {
     this.router.publicSegment('auth');
-    this.router.auth(async (request) => (await this.identity(request)) !== null);
+    this.router.auth(async (request) => (await this.session(request)).level);
     if (auth) this.router.authHandlerFor(toNodeHandler(auth));
 
     this.router.route('auth', async ({ segments: [action], method, body, request }) => {
       if (action === 'status' && method === 'GET') {
-        const { identity, refusal } = await this.session(request);
+        const { identity, level, refusal } = await this.session(request);
         return {
           body: {
             refusal,
+            level,
             ready: Boolean(auth) && discordConfigured(),
             discord: discordConfigured(),
             secret: Boolean(auth),
@@ -129,9 +130,9 @@ export class PanelAuthService {
       }
       // `auth` is a public segment so the login screen can answer; editing the allowlist is not.
       if (action === 'access') {
-        if ((await this.identity(request)) === null) {
-          return { status: 401, body: { error: 'unauthorized' } };
-        }
+        const { level } = await this.session(request);
+        if (!level) return { status: 401, body: { error: 'unauthorized' } };
+        if (level !== 'admin') return { status: 403, body: { error: 'admin_only' } };
         if (method === 'GET') return { body: { emails: allowedEmails() } };
       }
       if (action === 'access' && method === 'PUT') {
@@ -164,21 +165,22 @@ export class PanelAuthService {
     });
   }
 
-  async identity(request: IncomingMessage): Promise<PanelIdentity | null> {
-    return (await this.session(request)).identity;
-  }
-
-  private async session(
-    request: IncomingMessage,
-  ): Promise<{ identity: PanelIdentity | null; refusal: PanelRefusal | null }> {
+  private async session(request: IncomingMessage): Promise<{
+    identity: PanelIdentity | null;
+    level: PanelLevel | null;
+    refusal: PanelRefusal | null;
+  }> {
+    const none = { identity: null, level: null };
     const identity = await this.allowed(request);
-    if (!identity) return { identity: null, refusal: null };
+    if (!identity) return { ...none, refusal: null };
     // Also on every request: the allowlist says who was invited, Discord says who is still staff.
     const answer = await this.staff.check(identity.id).catch((error: unknown) => {
       reportError(error, { user: identity.id }, 'Panel could not check staff permissions');
       return 'unreachable' as const;
     });
-    return answer === 'staff' ? { identity, refusal: null } : { identity: null, refusal: answer };
+    return answer === 'admin' || answer === 'moderator'
+      ? { identity, level: answer, refusal: null }
+      : { ...none, refusal: answer };
   }
 
   private async allowed(request: IncomingMessage): Promise<PanelIdentity | null> {
