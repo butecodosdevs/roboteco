@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { type GuildInteraction, inject, Subcommand } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { PluginRegistryService } from '../../plugin-registry.service';
 
 @Subcommand(localize(new SlashCommandSubcommandBuilder(), 'plugins.list'))
@@ -24,9 +25,7 @@ export class ListSubcommand {
         permissions: plugin.permissions.join(', ') || tr('plugins.replies.noPermissions'),
       }),
     );
-    const embed = new EmbedBuilder()
-      .setTitle(tr('plugins.replies.listTitle'))
-      .setDescription(lines.join('\n'));
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    const card: Card = { title: tr('plugins.replies.listTitle'), description: lines.join('\n') };
+    return interaction.reply(cardMessage(card, { ephemeral: true }));
   }
 }

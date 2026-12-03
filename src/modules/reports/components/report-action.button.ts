@@ -2,49 +2,47 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  EmbedBuilder,
   type Guild,
-  type MessageCreateOptions,
   MessageFlags,
   PermissionFlagsBits,
 } from 'discord.js';
 import { Button, customId, type GuildButtonInteraction, inject } from '@/core';
 import { t, translator } from '@/i18n';
+import { type Card, cardEdit } from '@/lib/card';
 import { type Report, ReportsService } from '../reports.service';
 
-// Shown next to the status word: embeds carry no color to tell the states apart.
+// Shown next to the status word: cards carry no color to tell the states apart.
 const statusEmojis = { open: '⏳', resolved: '✅', dismissed: '🚫' } as const;
 
-export function renderReport(
-  guild: Guild,
-  report: Report,
-): Pick<MessageCreateOptions, 'embeds' | 'components'> {
+export function renderReport(guild: Guild, report: Report): Card {
   const tr = translator(guild.preferredLocale);
-  const embed = new EmbedBuilder()
-    .setTitle(tr('reports.embed.title', { id: report.id }))
-    .addFields(
+  const status = `${statusEmojis[report.status]} ${tr(`reports.status.${report.status}`)}`;
+  const card: Card = {
+    title: tr('reports.embed.title', { id: report.id }),
+    fields: [
       {
         name: tr('reports.embed.target'),
         value: `<@${report.targetId}> (${report.targetId})`,
-        inline: true,
       },
-      { name: tr('reports.embed.reporter'), value: `<@${report.reporterId}>`, inline: true },
+      { name: tr('reports.embed.reporter'), value: `<@${report.reporterId}>` },
       { name: tr('reports.embed.reason'), value: report.reason },
-    )
-    .setTimestamp(report.createdAt);
-  if (report.messageId) {
-    embed.addFields({
-      name: tr('reports.embed.message'),
-      value: report.excerpt || tr('reports.embed.noContent'),
-    });
-  }
-  const status = `${statusEmojis[report.status]} ${tr(`reports.status.${report.status}`)}`;
-  embed.addFields({
-    name: tr('reports.embed.status'),
-    value: report.handledBy
-      ? tr('reports.embed.handledBy', { status, moderator: `<@${report.handledBy}>` })
-      : status,
-  });
+      ...(report.messageId
+        ? [
+            {
+              name: tr('reports.embed.message'),
+              value: report.excerpt || tr('reports.embed.noContent'),
+            },
+          ]
+        : []),
+      {
+        name: tr('reports.embed.status'),
+        value: report.handledBy
+          ? tr('reports.embed.handledBy', { status, moderator: `<@${report.handledBy}>` })
+          : status,
+      },
+    ],
+    timestamp: report.createdAt,
+  };
 
   const buttons: ButtonBuilder[] = [];
   if (report.status === 'open') {
@@ -67,11 +65,9 @@ export function renderReport(
         .setURL(`https://discord.com/channels/${guild.id}/${report.channelId}/${report.messageId}`),
     );
   }
-  return {
-    embeds: [embed],
-    components:
-      buttons.length > 0 ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)] : [],
-  };
+  if (buttons.length > 0)
+    card.rows = [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)];
+  return card;
 }
 
 @Button('reports.action')
@@ -92,6 +88,9 @@ export class ReportActionButton {
       interaction.user.id,
     );
     if (!updated) return interaction.deferUpdate();
-    return interaction.update(renderReport(interaction.guild, updated));
+    return interaction.update({
+      ...cardEdit(renderReport(interaction.guild, updated)),
+      allowedMentions: { parse: [] },
+    });
   }
 }

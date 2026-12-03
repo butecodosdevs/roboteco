@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { Command, type GuildInteraction, inject } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { LevelsService, levelFor } from '../../levels.service';
 
 @Command({ data: localize(new SlashCommandBuilder(), 'levels.leaderboard'), guildOnly: true })
@@ -24,9 +25,7 @@ export class LeaderboardCommand {
         xp: row.xp,
       }),
     );
-    const embed = new EmbedBuilder()
-      .setTitle(tr('levels.board.title'))
-      .setDescription(lines.join('\n'));
-    return interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } });
+    const card: Card = { title: tr('levels.board.title'), description: lines.join('\n') };
+    return interaction.reply({ ...cardMessage(card), allowedMentions: { parse: [] } });
   }
 }

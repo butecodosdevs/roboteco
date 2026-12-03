@@ -1,11 +1,11 @@
 import {
   type ChatInputCommandInteraction,
-  EmbedBuilder,
   MessageFlags,
   SlashCommandSubcommandBuilder,
 } from 'discord.js';
 import { inject, Subcommand } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { RemindersService } from '../../reminders.service';
 
 @Subcommand(localize(new SlashCommandSubcommandBuilder(), 'reminders.list'))
@@ -28,9 +28,10 @@ export class ListSubcommand {
         text: r.text.slice(0, 100),
       }),
     );
-    const embed = new EmbedBuilder()
-      .setTitle(tr('reminders.replies.listTitle'))
-      .setDescription(lines.join('\n').slice(0, 4096));
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    const card: Card = {
+      title: tr('reminders.replies.listTitle'),
+      description: lines.join('\n').slice(0, 4096),
+    };
+    return interaction.reply(cardMessage(card, { ephemeral: true }));
   }
 }

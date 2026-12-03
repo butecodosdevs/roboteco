@@ -126,11 +126,14 @@ or {
     $decs <: contains JsDecorator(),
     register_diagnostic(span=$name, message="Decorated classes must be exported so a module can register them.")
   },
-  `$embed.setColor($...)` as $d where {
-    register_diagnostic(span=$d, message="Embeds are ghost-themed (no color). Show state in the text instead. Not an embed (a role, say)? Add a biome-ignore with the reason.")
+  or { `new EmbedBuilder($...)`, `EmbedBuilder.from($...)` } as $d where {
+    register_diagnostic(span=$d, message="Bot cards are Components V2 containers: build them with cardMessage or cardEdit from @/lib/card, not EmbedBuilder.")
   },
-  or { `new EmbedBuilder($data)`, `EmbedBuilder.from($data)` } as $d where {
-    $data <: contains or { `color: $_`, `'color': $_`, `"color": $_`, JsShorthandPropertyObjectMember(name=`color`) },
-    register_diagnostic(span=$d, message="Embeds are ghost-themed (no color). Show state in the text instead.")
+  `$box.setAccentColor($...)` as $d where {
+    register_diagnostic(span=$d, message="Cards are ghost-themed (no accent color). Show state in the text instead.")
+  },
+  or { JsPropertyObjectMember(name=$key), JsShorthandPropertyObjectMember(name=$key) } as $d where {
+    $key <: or { `accent_color`, `'accent_color'`, `"accent_color"` },
+    register_diagnostic(span=$d, message="Cards are ghost-themed (no accent color). Show state in the text instead.")
   }
 }

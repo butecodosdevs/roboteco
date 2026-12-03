@@ -36,6 +36,8 @@ export const automodEnUS = {
     botPermission: 'I need the Manage Server permission to manage AutoMod.',
     none: 'No AutoMod rules on this server.',
     listTitle: 'AutoMod rules',
+    ruleOn: '🟢 {name}: on',
+    ruleOff: '⚪ {name}: off',
     removed: 'Rule **{name}** deleted.',
     notFound: 'That rule does not exist.',
     noWords: 'Give at least one word.',

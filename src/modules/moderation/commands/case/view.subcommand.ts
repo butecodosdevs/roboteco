@@ -1,6 +1,7 @@
 import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { type GuildInteraction, inject, Subcommand } from '@/core';
 import { localize, t } from '@/i18n';
+import { cardMessage } from '@/lib/card';
 import { CasesService } from '../../cases.service';
 import { ModLogService } from '../../mod-log.service';
 
@@ -23,8 +24,8 @@ export class ViewSubcommand {
       });
     }
     return interaction.reply({
-      embeds: [this.log.caseEmbed(interaction.locale, entry)],
-      flags: MessageFlags.Ephemeral,
+      ...cardMessage(this.log.caseCard(interaction.locale, entry), { ephemeral: true }),
+      allowedMentions: { parse: [] },
     });
   }
 }

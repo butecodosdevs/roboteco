@@ -9,7 +9,7 @@ export const invitesPtBR: Messages['invites'] = {
     count: '{user} convidou **{active}** membro(s) que ainda estão aqui ({total} no total).',
     none: 'Nenhum convite rastreado ainda.',
     topTitle: 'Quem mais convidou',
-    line: '**{position}.** {user} · {active} ({total} no total)',
+    line: '**{position}.** {user}: {active} ({total} no total)',
     intentDisabled:
       'Aviso: o bot está rodando sem a intent Server Members, então as entradas não estão sendo rastreadas até o dono do bot ativá-la.',
   },

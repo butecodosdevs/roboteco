@@ -1,6 +1,7 @@
-import { EmbedBuilder, type Guild, type SendableChannels } from 'discord.js';
+import type { Guild, SendableChannels } from 'discord.js';
 import { Injectable, inject } from '@/core';
 import { translator } from '@/i18n';
+import { type Card, cardEdit, cardMessage } from '@/lib/card';
 import {
   type CaseAction,
   CasesService,
@@ -32,35 +33,28 @@ export class ModLogService {
   private readonly settings = inject(ModerationSettingsService);
   private readonly cases = inject(CasesService);
 
-  caseEmbed(locale: string, entry: ModerationCase): EmbedBuilder {
+  caseCard(locale: string, entry: ModerationCase): Card {
     const tr = translator(locale);
-    const embed = new EmbedBuilder()
-      .setTitle(
-        `${caseEmojis[entry.action]} ${tr('moderation.log.caseTitle', {
-          case: entry.number,
-          action: tr(`moderation.actions.${entry.action}`),
-        })}`,
-      )
-      .addFields(
-        {
-          name: tr('moderation.log.user'),
-          value: `<@${entry.targetId}> (${entry.targetId})`,
-          inline: true,
-        },
-        { name: tr('moderation.log.moderator'), value: `<@${entry.moderatorId}>`, inline: true },
-      )
-      .setTimestamp(entry.createdAt);
-    if (entry.durationSeconds) {
-      embed.addFields({
-        name: tr('moderation.log.duration'),
-        value: formatDuration(locale, entry.durationSeconds),
-        inline: true,
-      });
-    }
-    return embed.addFields({
-      name: tr('moderation.log.reason'),
-      value: entry.reason ?? tr('moderation.log.noReason'),
-    });
+    return {
+      title: `${caseEmojis[entry.action]} ${tr('moderation.log.caseTitle', {
+        case: entry.number,
+        action: tr(`moderation.actions.${entry.action}`),
+      })}`,
+      fields: [
+        { name: tr('moderation.log.user'), value: `<@${entry.targetId}> (${entry.targetId})` },
+        { name: tr('moderation.log.moderator'), value: `<@${entry.moderatorId}>` },
+        ...(entry.durationSeconds
+          ? [
+              {
+                name: tr('moderation.log.duration'),
+                value: formatDuration(locale, entry.durationSeconds),
+              },
+            ]
+          : []),
+        { name: tr('moderation.log.reason'), value: entry.reason ?? tr('moderation.log.noReason') },
+      ],
+      timestamp: entry.createdAt,
+    };
   }
 
   async postCase(guild: Guild, entry: ModerationCase): Promise<void> {
@@ -68,7 +62,7 @@ export class ModLogService {
     if (!channel) return;
     const message = await channel
       .send({
-        embeds: [this.caseEmbed(guild.preferredLocale, entry)],
+        ...cardMessage(this.caseCard(guild.preferredLocale, entry)),
         allowedMentions: { parse: [] },
       })
       .catch(() => null);
@@ -81,7 +75,10 @@ export class ModLogService {
     if (!channel?.isTextBased()) return;
     const message = await channel.messages.fetch(entry.logMessageId).catch(() => null);
     await message
-      ?.edit({ embeds: [this.caseEmbed(guild.preferredLocale, entry)] })
+      ?.edit({
+        ...cardEdit(this.caseCard(guild.preferredLocale, entry)),
+        allowedMentions: { parse: [] },
+      })
       .catch(() => undefined);
   }
 
@@ -89,31 +86,35 @@ export class ModLogService {
     const channel = await this.channel(guild);
     if (!channel) return;
     const tr = translator(guild.preferredLocale);
-    const embed = new EmbedBuilder()
-      .setTitle(tr('moderation.log.purgeTitle'))
-      .addFields(
-        { name: tr('moderation.log.channel'), value: `<#${entry.channelId}>`, inline: true },
-        { name: tr('moderation.log.count'), value: String(entry.count), inline: true },
-        { name: tr('moderation.log.moderator'), value: `<@${entry.moderatorId}>`, inline: true },
-      )
-      .setTimestamp(new Date());
+    const card: Card = {
+      title: tr('moderation.log.purgeTitle'),
+      fields: [
+        { name: tr('moderation.log.channel'), value: `<#${entry.channelId}>` },
+        { name: tr('moderation.log.count'), value: String(entry.count) },
+        { name: tr('moderation.log.moderator'), value: `<@${entry.moderatorId}>` },
+      ],
+      timestamp: new Date(),
+    };
     if (entry.userId) {
-      embed.addFields({
+      card.fields?.push({
         name: tr('moderation.log.user'),
         value: `<@${entry.userId}> (${entry.userId})`,
       });
     }
-    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => undefined);
+    await channel
+      .send({ ...cardMessage(card), allowedMentions: { parse: [] } })
+      .catch(() => undefined);
   }
 
   async postAlert(guild: Guild, title: string, description: string): Promise<void> {
     const channel = await this.channel(guild);
     if (!channel) return;
-    const embed = new EmbedBuilder()
-      .setTitle(title)
-      .setDescription(description)
-      .setTimestamp(new Date());
-    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => undefined);
+    await channel
+      .send({
+        ...cardMessage({ title, description, timestamp: new Date() }),
+        allowedMentions: { parse: [] },
+      })
+      .catch(() => undefined);
   }
 
   private async channel(guild: Guild): Promise<SendableChannels | null> {

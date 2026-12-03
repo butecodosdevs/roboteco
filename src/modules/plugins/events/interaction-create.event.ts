@@ -19,6 +19,7 @@ import {
   type UserContextMenuCommandInteraction,
 } from 'discord.js';
 import {
+  CapabilityError,
   inject,
   On,
   type PluginCaller,
@@ -28,6 +29,7 @@ import {
 } from '@/core';
 import { Cooldowns, replyCooldown } from '@/core/cooldown';
 import { translator } from '@/i18n';
+import { logger } from '@/logger';
 import {
   type ContextKind,
   channelData,
@@ -303,9 +305,18 @@ export class InteractionCreateEvent {
     }
 
     let actions: PluginAction[];
+    let bodies: (ReturnType<PluginRenderService['message']> | null)[];
     try {
       actions = await running;
+      // Rendered before anything is sent, so a message Discord would refuse sends none of them.
+      bodies = actions.map((action) =>
+        action.type === 'modal' ? null : this.render.message(plugin.id, action),
+      );
     } catch (error) {
+      if (error instanceof CapabilityError) {
+        logger.warn({ plugin: plugin.id, error: error.message }, 'Plugin answer refused');
+        return this.fail(interaction, 'invalid', plugin.id);
+      }
       if (!(error instanceof PluginCallError)) throw error;
       return this.fail(interaction, error.reason, plugin.id);
     }
@@ -323,7 +334,7 @@ export class InteractionCreateEvent {
       caller: this.caller(interaction),
     };
     let deferredAnswered = false;
-    for (const action of actions) {
+    for (const [index, action] of actions.entries()) {
       if (action.type === 'modal') {
         if (deferred || interaction.isModalSubmit() || !('showModal' in interaction)) {
           return this.fail(interaction, 'lateModal', plugin.id);
@@ -331,16 +342,17 @@ export class InteractionCreateEvent {
         return interaction.showModal(this.render.modal(plugin.id, action));
       }
 
-      const body = this.render.message(plugin.id, action);
+      const body = bodies[index] as NonNullable<(typeof bodies)[number]>;
+      const edit = () => this.render.message(plugin.id, action, { edit: true });
       if (action.type === 'update') {
         if (!onMessage) return this.fail(interaction, 'invalid', plugin.id);
-        if (deferred || interaction.replied) await interaction.editReply(body);
-        else await (interaction as MessageComponentInteraction).update(body);
+        if (deferred || interaction.replied) await interaction.editReply(edit());
+        else await (interaction as MessageComponentInteraction).update(edit());
         continue;
       }
 
       const ephemeral = action.ephemeral ?? false;
-      const flags = ephemeral ? MessageFlags.Ephemeral : undefined;
+      const flags = ephemeral ? body.flags | MessageFlags.Ephemeral : body.flags;
       let posted: Message | null = null;
       if (!interaction.replied && !interaction.deferred) {
         const response = await interaction.reply({ ...body, flags, withResponse: true });
@@ -352,7 +364,7 @@ export class InteractionCreateEvent {
           await interaction.followUp({ ...body, flags });
           await interaction.deleteReply().catch(() => undefined);
         } else {
-          posted = await interaction.editReply(body);
+          posted = await interaction.editReply(edit());
         }
       } else {
         posted = await interaction.followUp({ ...body, flags });

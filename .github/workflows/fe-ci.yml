@@ -1,0 +1,115 @@
+name: fe-ci
+
+# The front's tests, separate from `ci.yml` so a front change does not run the
+# bot suite and a bot change does not run the front build.
+#
+# ## Why this workflow always triggers, and decides inside a job
+#
+# The obvious shape — `paths: ['front/**']` on the trigger — deadlocks the
+# repository. `main` requires `test` and, after this lands, `fe-test`. GitHub's
+# own documentation:
+#
+#   If a workflow is skipped due to path filtering ... checks associated with that
+#   workflow will remain in a "Pending" state. A pull request that requires those
+#   checks to be successful will be blocked from merging.
+#
+# So a front-only PR would never run `ci.yml`, `test` would stay Pending forever,
+# and the PR could never merge. A **job** skipped by a conditional is different:
+# it reports Success and does not block.
+#
+# Hence: no `paths` here, and the path decision is the first step of the job.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    # Only `front/`. A push that touches `web/` alone is `fe-cd`'s own commit and
+    # must not start another run.
+    paths:
+      - 'front/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fe-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fe-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # `git diff` against the base needs history; the default shallow clone
+          # has one commit.
+          fetch-depth: 0
+
+      # `git diff` and not a third-party action: whether a file changed is a
+      # question the repository already knows how to answer.
+      - name: Does this change touch front/?
+        id: scope
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="origin/${{ github.base_ref }}"
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            changed=$(git diff --name-only "$base...HEAD" -- 'front/**')
+          else
+            changed=$(git diff --name-only HEAD~1 HEAD -- 'front/**')
+          fi
+          if [ -n "$changed" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "front/ changed:"; printf '%s\n' "$changed"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "front/ untouched; this job has nothing to do"
+          fi
+
+      - uses: jdx/mise-action@v2
+        if: steps.scope.outputs.changed == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.scope.outputs.changed == 'true'
+        with:
+          node-version: "26"
+          cache: pnpm
+
+      # Root install: `front/` is a workspace package, so this is one lockfile and
+      # one install, and `ci.yml` needs no second step to cover it.
+      - name: Install
+        if: steps.scope.outputs.changed == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        if: steps.scope.outputs.changed == 'true'
+        run: pnpm --filter front run typecheck
+
+      - name: Lint
+        if: steps.scope.outputs.changed == 'true'
+        run: pnpm --filter front run lint
+
+      - name: Tests
+        if: steps.scope.outputs.changed == 'true'
+        run: pnpm --filter front run test
+
+      - name: Build
+        if: steps.scope.outputs.changed == 'true'
+        run: pnpm --filter front run build
+
+      # The one check that makes the committed build trustworthy: `web/` is what
+      # ArgoCD syncs, so it must be exactly what a fresh build produces.
+      - name: The committed web/ matches a fresh build
+        if: steps.scope.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet web/; then
+            echo "::error::web/ is stale: run 'pnpm --filter front run build' and commit the result"
+            git --no-pager diff --stat web/
+            exit 1
+          fi
+          untracked=$(git ls-files --others --exclude-standard web/)
+          if [ -n "$untracked" ]; then
+            echo "::error::web/ has files that are not committed:"; printf '%s\n' "$untracked"
+            exit 1
+          fi

@@ -16,7 +16,7 @@ export const scheduledPostsEnUS = {
     invalidTime: 'Use a time like 30m, 2h or 1d (1 minute to 1 year).',
     none: 'Nothing is scheduled.',
     listTitle: 'Scheduled messages',
-    line: '**#{id}** · {channel} · {when} · {repeat} · {preview}',
+    line: '**#{id}** {channel}, {when}, {repeat}: {preview}',
     cancelled: 'Scheduled message #{id} cancelled.',
     notFound: 'Scheduled message #{id} does not exist.',
     tooMany: 'A server can have at most {max} scheduled messages.',

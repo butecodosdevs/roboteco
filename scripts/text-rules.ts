@@ -1,7 +1,12 @@
 /**
- * Finds command names typed into bot text. Discord shows every user the command names in their own
- * language, so a typed `/antiraid desbloquear` is only runnable for some readers; messages carry
- * `{/antiraid unlock}` instead, which `t()` renders as a mention. Used by `lint-command-refs.ts`.
+ * Rules for text the bot sends, checked on every string literal in `src/` by `lint-text.ts`.
+ *
+ * Command names: Discord shows every user the command names in their own language, so a typed
+ * `/antiraid desbloquear` is only runnable for some readers; messages carry `{/antiraid unlock}`
+ * instead, which `t()` renders as a mention.
+ *
+ * Layout symbols: lines, arrows, bullets, middle dots and dashes fake a layout that Components V2
+ * gives for real (separators, sections, new lines), and read badly in other fonts.
  */
 
 export interface CommandNode {
@@ -80,6 +85,14 @@ export function stringLiterals(source: string): { text: string; line: number }[]
 
   const escaped = () => {
     const c = source[i + 1] ?? '';
+    // `'\u2192'` is an arrow on screen, so it is decoded before the rules see it.
+    const code =
+      c === 'x' ? /^x([\da-f]{2})/i : c === 'u' ? /^u(?:\{([\da-f]+)\}|([\da-f]{4}))/i : null;
+    const hit = code?.exec(source.slice(i + 1, i + 12));
+    if (hit) {
+      i += 1 + hit[0].length;
+      return String.fromCodePoint(Number.parseInt((hit[1] ?? hit[2]) as string, 16));
+    }
     i += 2;
     if (c === '\n') line++;
     return escapes[c] ?? c;
@@ -174,6 +187,12 @@ export function stringLiterals(source: string): { text: string; line: number }[]
           }
           depth--;
         }
+        if ((c === '+' || c === '-') && next === c) {
+          // `i++ / 2` divides; a prefix `++x` is followed by a word, which resets this anyway.
+          regexAllowed = false;
+          i += 2;
+          continue;
+        }
         if (!/\s/.test(c)) regexAllowed = /[(,=:[!&|?{};+\-*%<>~^]/.test(c);
         i++;
       }
@@ -189,7 +208,7 @@ const typedReference =
   /(?<![\p{L}\d_:/.{-])\/([\p{L}\d_-]+)(?![\p{L}\d_/-])((?: [\p{L}\d_-]+){0,2})/gu;
 const placeholder = /\{\/([^}]*)\}/g;
 
-export function findProblems(text: string, paths: CommandPaths): string[] {
+export function findCommandNames(text: string, paths: CommandPaths): string[] {
   const problems: string[] = [];
   for (const match of text.matchAll(typedReference)) {
     const root = match[1] as string;
@@ -216,6 +235,46 @@ export function findProblems(text: string, paths: CommandPaths): string[] {
       problems.push(
         `{/${path}} is not a command that runs. Use the full en-US path, e.g. {/antiraid unlock}.`,
       );
+    }
+  }
+  return problems;
+}
+
+const layoutSymbols: { pattern: RegExp; what: string; instead: string }[] = [
+  {
+    pattern: /[\u2500-\u257F]/gu,
+    what: 'a box-drawing line',
+    instead: 'a Separator component or a new line',
+  },
+  {
+    // Followed by U+FE0F the same code point is an emoji (➡️ ↩️), which is allowed.
+    pattern:
+      /[\u2190-\u21FF\u27F0-\u27FF\u2900-\u297F\u2794\u2798-\u27AF\u27B1-\u27BE](?!\uFE0F)/gu,
+    what: 'an arrow',
+    instead: 'wording such as "from X to Y"',
+  },
+  {
+    pattern: /[\u2022\u2023\u2043\u25AA\u25AB\u25E6](?!\uFE0F)/gu,
+    what: 'a bullet',
+    instead: 'a Markdown list ("- item") or one line each',
+  },
+  {
+    pattern: /[\u00B7\u0387\u2219\u22C5\u30FB]/gu,
+    what: 'a middle dot',
+    instead: 'a comma, a colon or a new line',
+  },
+  {
+    pattern: /[\u2012-\u2015]/gu,
+    what: 'a dash',
+    instead: 'a comma, a colon or parentheses',
+  },
+];
+
+export function findLayoutSymbols(text: string): string[] {
+  const problems: string[] = [];
+  for (const { pattern, what, instead } of layoutSymbols) {
+    for (const [symbol] of text.matchAll(pattern)) {
+      problems.push(`"${symbol}" is ${what}, which fakes layout in bot text. Use ${instead}.`);
     }
   }
   return problems;

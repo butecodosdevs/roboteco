@@ -71,9 +71,9 @@ export class RemovalService {
   private describe(locale: string, finding: Finding): string {
     const tr = translator(locale);
     const target = finding.kind === 'link' ? defang(finding.target) : finding.target;
-    const via = finding.via ? ` → ${defang(finding.via)}` : '';
+    const via = finding.via ? tr('safety.log.redirectsTo', { url: defang(finding.via) }) : '';
     return tr('safety.log.finding', {
-      target: inlineCode(target + via),
+      target: inlineCode(`${target}${via}`),
       source: tr(`safety.sources.${finding.threat.source}`),
       detail: inlineCode(finding.threat.detail),
     });

@@ -1,8 +1,6 @@
 import {
   ActionRowBuilder,
-  EmbedBuilder,
   type Guild,
-  type MessageCreateOptions,
   MessageFlags,
   PermissionFlagsBits,
   type Role,
@@ -11,26 +9,23 @@ import {
 import { customId, type GuildSelectInteraction, inject, SelectMenu } from '@/core';
 import { getGuildSettings } from '@/db';
 import { translator } from '@/i18n';
+import { type Card, cardEdit } from '@/lib/card';
 import { RolesService, type SelfRole } from '../roles.service';
 
-export function renderPicker(
-  guild: Guild,
-  roles: SelfRole[],
-): Pick<MessageCreateOptions, 'embeds' | 'components'> {
+export function renderPicker(guild: Guild, roles: SelfRole[]): Card {
   const tr = translator(guild.preferredLocale);
   const available = roles.filter((r) => guild.roles.cache.has(r.roleId));
-  const embed = new EmbedBuilder()
-    .setTitle(tr('roles.picker.title'))
-    .setDescription(
-      [
-        tr('roles.picker.description'),
-        '',
-        ...available.map((r) =>
-          r.description ? `<@&${r.roleId}> · ${r.description}` : `<@&${r.roleId}>`,
-        ),
-      ].join('\n'),
-    );
-  if (available.length === 0) return { embeds: [embed], components: [] };
+  const card: Card = {
+    title: tr('roles.picker.title'),
+    description: [
+      tr('roles.picker.description'),
+      '',
+      ...available.map((r) =>
+        r.description ? `<@&${r.roleId}>: ${r.description}` : `<@&${r.roleId}>`,
+      ),
+    ].join('\n'),
+  };
+  if (available.length === 0) return card;
 
   const menu = new StringSelectMenuBuilder()
     .setCustomId(customId(RolesSelect))
@@ -44,10 +39,8 @@ export function renderPicker(
         ...(r.description && { description: r.description.slice(0, 100) }),
       })),
     );
-  return {
-    embeds: [embed],
-    components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
-  };
+  card.rows = [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)];
+  return card;
 }
 
 export async function refreshPicker(guild: Guild, roles: SelfRole[]): Promise<void> {
@@ -56,7 +49,9 @@ export async function refreshPicker(guild: Guild, roles: SelfRole[]): Promise<vo
   const channel = await guild.channels.fetch(settings.rolePanelChannelId).catch(() => null);
   if (!channel?.isTextBased()) return;
   const message = await channel.messages.fetch(settings.rolePanelMessageId).catch(() => null);
-  await message?.edit(renderPicker(guild, roles)).catch(() => undefined);
+  await message
+    ?.edit({ ...cardEdit(renderPicker(guild, roles)), allowedMentions: { parse: [] } })
+    .catch(() => undefined);
 }
 
 @SelectMenu('roles.pick')

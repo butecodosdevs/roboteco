@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { type GuildInteraction, inject, Subcommand } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { relativeTime } from '@/lib/duration';
 import { ScheduledPostsService } from '../../scheduled-posts.service';
 
@@ -26,9 +27,10 @@ export class ListSubcommand {
         preview: post.content.slice(0, 60),
       }),
     );
-    const embed = new EmbedBuilder()
-      .setTitle(tr('scheduledPosts.replies.listTitle'))
-      .setDescription(lines.join('\n').slice(0, 4096));
-    return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
+    const card: Card = {
+      title: tr('scheduledPosts.replies.listTitle'),
+      description: lines.join('\n').slice(0, 4096),
+    };
+    return interaction.reply(cardMessage(card, { ephemeral: true }));
   }
 }

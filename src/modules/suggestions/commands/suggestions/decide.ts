@@ -1,4 +1,5 @@
 import { type GuildInteraction, inject } from '@/core';
+import { cardEdit } from '@/lib/card';
 import { renderSuggestion } from '../../components/vote.button';
 import { SuggestionsService } from '../../suggestions.service';
 
@@ -24,6 +25,6 @@ export async function decideSuggestion(
     ? await channel.messages.fetch(updated.messageId).catch(() => null)
     : null;
   const view = await renderSuggestion(interaction.guild, updated, await suggestions.votes(id));
-  await message?.edit(view).catch(() => undefined);
+  await message?.edit({ ...cardEdit(view), allowedMentions: { parse: [] } }).catch(() => undefined);
   return true;
 }

@@ -1,6 +1,7 @@
-import { EmbedBuilder, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import { type GuildInteraction, inject, Subcommand } from '@/core';
 import { localize, translator } from '@/i18n';
+import { type Card, cardMessage } from '@/lib/card';
 import { InvitesService } from '../../invites.service';
 
 @Subcommand(localize(new SlashCommandSubcommandBuilder(), 'invites.top'))
@@ -23,9 +24,7 @@ export class TopSubcommand {
         total: row.total,
       }),
     );
-    const embed = new EmbedBuilder()
-      .setTitle(tr('invites.replies.topTitle'))
-      .setDescription(lines.join('\n'));
-    return interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } });
+    const card: Card = { title: tr('invites.replies.topTitle'), description: lines.join('\n') };
+    return interaction.reply({ ...cardMessage(card), allowedMentions: { parse: [] } });
   }
 }

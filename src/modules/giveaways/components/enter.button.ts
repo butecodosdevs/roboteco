@@ -1,47 +1,35 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  EmbedBuilder,
-  type Guild,
-  type MessageCreateOptions,
-  MessageFlags,
-} from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type Guild, MessageFlags } from 'discord.js';
 import { Button, customId, type GuildButtonInteraction, inject } from '@/core';
 import { t, translator } from '@/i18n';
+import { type Card, cardEdit } from '@/lib/card';
 import { relativeTime } from '@/lib/duration';
 import { type Giveaway, GiveawaysService } from '../giveaways.service';
 
-export function renderGiveaway(
-  guild: Guild,
-  giveaway: Giveaway,
-  entries: number,
-): Pick<MessageCreateOptions, 'embeds' | 'components'> {
+export function renderGiveaway(guild: Guild, giveaway: Giveaway, entries: number): Card {
   const tr = translator(guild.preferredLocale);
   const ended = giveaway.endedAt !== null;
-  const embed = new EmbedBuilder()
-    .setTitle(tr('giveaways.embed.title', { prize: giveaway.prize }))
-    .setDescription(
-      [
-        ended
-          ? tr('giveaways.embed.ended', { when: relativeTime(giveaway.endedAt ?? giveaway.endsAt) })
-          : tr('giveaways.embed.running', { when: relativeTime(giveaway.endsAt) }),
-        tr('giveaways.embed.host', { host: `<@${giveaway.hostId}>` }),
-        tr('giveaways.embed.entries', { count: entries }),
-      ].join('\n'),
-    )
-    .setFooter({
-      text: tr('giveaways.embed.footer', { id: giveaway.id, winners: giveaway.winnersCount }),
-    })
-    .setTimestamp(giveaway.endsAt);
+  const card: Card = {
+    title: tr('giveaways.embed.title', { prize: giveaway.prize }),
+    description: [
+      ended
+        ? tr('giveaways.embed.ended', { when: relativeTime(giveaway.endedAt ?? giveaway.endsAt) })
+        : tr('giveaways.embed.running', { when: relativeTime(giveaway.endsAt) }),
+      tr('giveaways.embed.host', { host: `<@${giveaway.hostId}>` }),
+      tr('giveaways.embed.entries', { count: entries }),
+    ].join('\n'),
+    footer: tr('giveaways.embed.footer', { id: giveaway.id, winners: giveaway.winnersCount }),
+    timestamp: giveaway.endsAt,
+  };
   if (ended) {
-    embed.addFields({
-      name: tr('giveaways.embed.winners'),
-      value:
-        giveaway.winnerIds.length > 0
-          ? giveaway.winnerIds.map((id) => `<@${id}>`).join(', ')
-          : tr('giveaways.embed.noWinners'),
-    });
+    card.fields = [
+      {
+        name: tr('giveaways.embed.winners'),
+        value:
+          giveaway.winnerIds.length > 0
+            ? giveaway.winnerIds.map((id) => `<@${id}>`).join(', ')
+            : tr('giveaways.embed.noWinners'),
+      },
+    ];
   }
   const button = new ButtonBuilder()
     .setCustomId(customId(EnterButton, giveaway.id))
@@ -49,10 +37,8 @@ export function renderGiveaway(
     .setEmoji('🎉')
     .setLabel(t(guild.preferredLocale, 'giveaways.embed.enter'))
     .setDisabled(ended);
-  return {
-    embeds: [embed],
-    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)],
-  };
+  card.rows = [new ActionRowBuilder<ButtonBuilder>().addComponents(button)];
+  return card;
 }
 
 @Button('giveaways.enter')
@@ -63,9 +49,12 @@ export class EnterButton {
     const giveaway = await this.giveaways.get(interaction.guildId, Number(id));
     if (!giveaway || giveaway.endedAt) return interaction.deferUpdate();
     const entered = await this.giveaways.toggleEntry(giveaway.id, interaction.user.id);
-    await interaction.update(
-      renderGiveaway(interaction.guild, giveaway, await this.giveaways.entryCount(giveaway.id)),
-    );
+    await interaction.update({
+      ...cardEdit(
+        renderGiveaway(interaction.guild, giveaway, await this.giveaways.entryCount(giveaway.id)),
+      ),
+      allowedMentions: { parse: [] },
+    });
     return interaction.followUp({
       content: t(
         interaction.locale,
