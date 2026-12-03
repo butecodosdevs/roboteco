@@ -555,6 +555,8 @@ export function App() {
     </label>
   );
 
+  // A script's token has no person behind it, so the bot stands in.
+  const me = auth?.user ?? (meta?.bot && { name: meta.bot.tag, image: meta.bot.avatar });
   const ofGuild = moderation && moderation.guild === guild ? moderation : null;
   let body: ReactNode;
   if (
@@ -725,9 +727,9 @@ export function App() {
           </button>
           <div className="me">
             <div className="av">
-              {meta?.bot?.avatar ? <img src={meta.bot.avatar} alt="" /> : null}
+              {me?.image ? <img src={me.image} alt="" /> : me?.name ? initials(me.name) : null}
             </div>
-            <span>{meta?.bot?.tag ?? '—'}</span>
+            <span>{me?.name ?? '—'}</span>
           </div>
         </header>
         <div className="wrap">

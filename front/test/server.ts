@@ -136,7 +136,9 @@ export function fakeServer({ guilds = ['Alpha', 'Beta'], authenticated = true } 
           secret: true,
           discord: true,
           allowlist: 1,
-          user: authenticated ? { email: 'owner@example.com' } : null,
+          user: authenticated
+            ? { email: 'owner@example.com', name: 'Ana Dona', image: null }
+            : null,
         });
       case 'GET /api/panel/guilds':
         return json(200, {

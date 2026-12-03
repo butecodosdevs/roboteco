@@ -25,7 +25,7 @@ export interface AuthStatus {
   secret?: boolean;
   discord?: boolean;
   allowlist?: number;
-  user?: { email?: string; name?: string } | null;
+  user?: { email?: string; name?: string; image?: string | null } | null;
 }
 
 export interface CaseRow {

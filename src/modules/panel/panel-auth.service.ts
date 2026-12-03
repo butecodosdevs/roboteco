@@ -63,6 +63,8 @@ const auth = config.panelSecret
         discord: {
           clientId: config.clientId,
           clientSecret: process.env.DISCORD_CLIENT_SECRET ?? '',
+          // Name and avatar follow the Discord account instead of staying as of the first sign-in.
+          overrideUserInfoOnSignIn: true,
         },
       },
       databaseHooks: {

@@ -468,3 +468,35 @@ for (const refusal of ['not_staff', 'starting', 'unreachable'] as const) {
     );
   });
 }
+
+// ---- account ---------------------------------------------------------------
+
+const account = () => document.querySelector('.topbar .me');
+const signedInAs = (user: unknown) =>
+  server.on('GET /api/panel/auth/status', () =>
+    server.json(200, { authenticated: true, ready: true, user }),
+  );
+async function openAs(user: unknown) {
+  server = fakeServer();
+  signedInAs(user);
+  globalThis.fetch = server.fetchImpl;
+  render(<App />);
+  await screen.findByText(/leader of g0/);
+}
+
+test('the topbar shows who is signed in, not the bot', async () => {
+  await openAs({ email: 'a@example.com', name: 'Ana Dona', image: 'https://cdn.example/ana.png' });
+  assert.equal(account()?.textContent, 'Ana Dona');
+  assert.equal(account()?.querySelector('img')?.getAttribute('src'), 'https://cdn.example/ana.png');
+});
+
+test('an account without a photo shows its initials', async () => {
+  await openAs({ email: 'a@example.com', name: 'Ana Dona', image: null });
+  assert.ok(!account()?.querySelector('img'));
+  assert.equal(account()?.querySelector('.av')?.textContent, 'AD');
+});
+
+test('a session with no person shows the bot', async () => {
+  await openAs(null);
+  assert.ok(account()?.textContent?.includes('bot#0001'));
+});
