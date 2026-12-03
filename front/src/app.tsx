@@ -216,15 +216,20 @@ export function App() {
   // page, where a re-render would fight the inputs.
   useEffect(() => {
     if (!meta || !guild || view === 'settings') return;
+    let stopped = false;
     const timer = setInterval(() => {
       api<Meta>('/api/panel/guilds')
         .then(async (next) => {
+          if (stopped) return;
           setMeta((old) => old && { ...next, session: old.session });
           await loadGuild();
         })
         .catch(() => null);
     }, 15000);
-    return () => clearInterval(timer);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
   }, [meta, guild, view, api, loadGuild]);
 
   const switchGuild = async (id: string) => {

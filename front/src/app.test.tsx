@@ -241,8 +241,31 @@ test('after signing out the panel stops asking for server data', async () => {
   await open();
   fireEvent.click(button(pt['foot.logout']));
   await screen.findByText(new RegExp(pt['login.leaving']));
+  // React stops the timer just after the login screen appears.
+  await later();
   const before = server.calls.length;
   await act(async () => mock.timers.tick(15_000));
+  await later();
+  assert.equal(server.calls.length, before);
+});
+
+test('a refresh already in flight when the person signs out asks for nothing more', async () => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  await open();
+  let release: (r: Response) => void = () => {};
+  server.on(
+    'GET /api/panel/guilds',
+    () =>
+      new Promise<Response>((done) => {
+        release = done;
+      }),
+  );
+  await act(async () => mock.timers.tick(15_000));
+  fireEvent.click(button(pt['foot.logout']));
+  await screen.findByText(new RegExp(pt['login.leaving']));
+  await later();
+  const before = server.calls.length;
+  release(server.json(200, { guilds: [] }));
   await later();
   assert.equal(server.calls.length, before);
 });
