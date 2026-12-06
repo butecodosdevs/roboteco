@@ -31,7 +31,7 @@ Each concept page has the same shape: **what it is**, **what it's for**, **how i
 
 ## Examples from this repository
 
-- [Community features](examples/community-features.md): tags, suggestions, self-roles, reports, tickets, levels, starboard, welcome, logs, reminders, verification, anti-raid, giveaways, scheduled posts, birthdays, feeds, custom commands, counting, invite tracking, AutoMod, airdrops, temporary voice channels.
+- [Community features](examples/community-features.md): tags, suggestions, self-roles, reports, tickets, levels, starboard, welcome, logs, reminders, verification, anti-raid, giveaways, scheduled posts, birthdays, feeds, custom commands, counting, invite tracking, AutoMod, airdrops, temporary voice channels, scheduled voice audio.
 - [Privacy and data lifecycle](examples/privacy.md): `/privacy`, module erase and purge hooks.
 - [Moderation](examples/moderation.md): commands sharing one service for checks, numbered cases and a moderation log.
 - [Honeypot](examples/honeypot.md): a complete feature using every concept, which logs its bans through moderation.
