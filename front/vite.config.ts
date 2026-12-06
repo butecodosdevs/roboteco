@@ -14,9 +14,11 @@ export default defineConfig({
         assetFileNames: 'app.[ext]',
       },
     },
-    // `../web` only once the old single-file panel is gone; until then a build
-    // here must not touch what the cluster serves.
-    outDir: 'dist',
+    // The build writes where the bot reads: `src/core/http.ts` serves `web/` and
+    // `kustomization.yaml` turns those files into the `roboteco-web` ConfigMap.
+    // Fonts and the logo go inside app.css, so the build stays at three files.
+    assetsInlineLimit: 100_000,
+    outDir: '../web',
     emptyOutDir: true,
     sourcemap: false,
   },

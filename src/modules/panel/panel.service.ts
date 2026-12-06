@@ -7,7 +7,10 @@ import { z } from 'zod';
 import { Injectable, inject } from '@/core';
 import { db, schema } from '@/db';
 import { PanelCatalogService } from './panel-catalog.service';
+import { PanelModerationService } from './panel-moderation.service';
+import { moduleChangeSchema, PanelModulesService } from './panel-modules.service';
 import { PanelRouterService } from './panel-router.service';
+import type { PanelLevel } from './panel-staff.service';
 import { PanelTogglesService } from './panel-toggles.service';
 import { PanelUsageService } from './panel-usage.service';
 
@@ -33,13 +36,14 @@ const json = (response: ServerResponse, status: number, body: unknown, headers =
 };
 
 /** Cookies come from Better Auth; the header is what scripts and CI send. */
-async function authorized(
+async function levelOf(
   router: PanelRouterService,
   request: IncomingMessage,
   token?: string,
-): Promise<boolean> {
-  if (token && request.headers['x-panel-token'] === token) return true;
-  return router.sessionValid(request);
+  guildId?: string,
+): Promise<PanelLevel | null> {
+  if (token && request.headers['x-panel-token'] === token) return 'admin';
+  return router.sessionLevel(request, guildId);
 }
 
 const total = async (query: Promise<{ total: number }[]>) => (await query)[0]?.total ?? 0;
@@ -239,6 +243,8 @@ export class PanelService {
   private readonly catalog = inject(PanelCatalogService);
   private readonly toggles = inject(PanelTogglesService);
   private readonly usage = inject(PanelUsageService);
+  private readonly modules = inject(PanelModulesService);
+  private readonly moderation = inject(PanelModerationService);
 
   /** Built-in commands grouped by the module that declared them, with the panel's toggles. */
   private async builtInModules(guildId: string | undefined, locale: string | null) {
@@ -298,12 +304,20 @@ export class PanelService {
 
     const [head, ...segments] = url.pathname.split('/').filter(Boolean).slice(2);
 
-    if (!this.router.isPublic(head) && !(await authorized(this.router, request, token))) {
-      json(response, 401, { error: 'unauthorized' });
-      return true;
+    if (!this.router.isPublic(head)) {
+      const level = await levelOf(this.router, request, token);
+      if (!level) {
+        json(response, 401, { error: 'unauthorized' });
+        return true;
+      }
+      // One rule for every route, so a new one starts closed to moderators instead of open.
+      if (level !== 'admin' && (method !== 'GET' || head === 'settings')) {
+        json(response, 403, { error: 'admin_only' });
+        return true;
+      }
     }
 
-    if (head && head !== 'guilds' && head !== 'commands' && head !== 'usage') {
+    if (head && !['guilds', 'commands', 'usage', 'moderation', 'modules'].includes(head)) {
       const route = this.router.get(head);
       if (!route) {
         json(response, 404, { error: 'unknown_route' });
@@ -358,7 +372,8 @@ export class PanelService {
       json(response, 400, { error: 'no_guild' });
       return true;
     }
-    if (!client.guilds.cache.has(wanted)) {
+    const wantedGuild = client.guilds.cache.get(wanted);
+    if (!wantedGuild) {
       json(response, 404, { error: 'unknown_guild' });
       return true;
     }
@@ -390,6 +405,41 @@ export class PanelService {
     if (url.pathname === '/api/panel/usage') {
       const days = Math.min(Math.max(Number(url.searchParams.get('days') ?? 30), 1), 365);
       json(response, 200, await this.usage.report(wanted, days));
+      return true;
+    }
+
+    if (url.pathname === '/api/panel/modules') {
+      if (method !== 'GET' && method !== 'PUT') {
+        json(response, 405, { error: 'method_not_allowed' });
+        return true;
+      }
+      // Unlike the toggles above, this is one server's setup: staff elsewhere is not enough.
+      const editable = (await levelOf(this.router, request, token, wanted)) === 'admin';
+      if (method === 'PUT') {
+        if (!editable) {
+          json(response, 403, { error: 'not_admin_here' });
+          return true;
+        }
+        const refusal = await this.modules.change(
+          wantedGuild,
+          moduleChangeSchema.parse(body ?? {}),
+        );
+        if (refusal) {
+          json(response, 400, { error: refusal });
+          return true;
+        }
+      }
+      const locale = discordLocale(url.searchParams.get('locale'));
+      json(response, 200, await this.modules.report(client, wanted, locale, editable));
+      return true;
+    }
+
+    if (url.pathname === '/api/panel/moderation') {
+      if (method !== 'GET') {
+        json(response, 405, { error: 'method_not_allowed' });
+        return true;
+      }
+      json(response, 200, await this.moderation.report(client, wanted));
       return true;
     }
 
