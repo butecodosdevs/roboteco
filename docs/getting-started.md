@@ -10,13 +10,16 @@
 | [Docker](https://docs.docker.com/get-docker/) + Compose | Compose v2+ | Runs PostgreSQL, Garage and Valkey locally |
 | [Rust](https://rustup.rs) | stable | Builds the [plugins](concepts/plugins.md) and the Rust test fixtures with `pnpm plugins:build`, which `pnpm test` needs. `rust-toolchain.toml` adds the `wasm32-unknown-unknown` target on the first build |
 | [Go](https://go.dev) | 1.27 (min. 1.24) | Builds the Go test fixture in `pnpm plugins:build`, and Go plugins |
+| [ffmpeg](https://ffmpeg.org) | latest | Decodes the audio for [scheduled voice](examples/community-features.md); the Docker image installs it |
 
 ## Discord application
 
 1. Create an application in the [Developer Portal](https://discord.com/developers/applications) and add a bot. Copy the bot token and the application ID.
-2. Invite the bot: OAuth2 → URL Generator → scopes `bot` + `applications.commands`, permissions **View Channels**, **Send Messages**, **Send Messages in Threads**, **Embed Links**, **Read Message History**, **Manage Messages**, **Manage Webhooks** (link previews), **Add Reactions**, **Manage Roles**, **Manage Channels**, **Move Members**, **Mute Members**, **Deafen Members**, **Manage Server** (lockdowns, invite tracking, AutoMod), **View Audit Log** (who did each action in the server log), **Create Private Threads**, **Manage Threads**, **Kick Members**, **Ban Members** and **Moderate Members** (the permission that allows timeouts).
+2. Invite the bot: OAuth2 → URL Generator → scopes `bot` + `applications.commands`, permissions **View Channels**, **Send Messages**, **Send Messages in Threads**, **Embed Links**, **Read Message History**, **Manage Messages**, **Manage Webhooks** (link previews), **Add Reactions**, **Manage Roles**, **Manage Channels**, **Move Members**, **Mute Members**, **Deafen Members**, **Connect** and **Speak** (scheduled voice audio), **Manage Server** (lockdowns, invite tracking, AutoMod), **View Audit Log** (who did each action in the server log), **Create Private Threads**, **Manage Threads**, **Kick Members**, **Ban Members** and **Moderate Members** (the permission that allows timeouts).
 3. Put the bot's role above every role it should assign, and above the members it should moderate.
 4. For `welcome`, `logs`, `antiraid`, `invites` and `counting`, enable **Server Members Intent** and **Message Content Intent** under Bot → Privileged Gateway Intents, and set `DISCORD_PRIVILEGED_INTENTS=true`. Without that variable the bot starts without them and logs which modules are affected.
+
+Scheduled voice audio can run at multiple daily times, using either a fixed voice channel or the automatically busiest voice channel. The audio file must be an mp3, ogg or wav file no larger than 1.5 MB. Grant the bot **Connect** and **Speak** in every fixed target channel, or in every voice channel it may choose when using automatic selection.
 
 ## Environment
 

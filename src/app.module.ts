@@ -32,6 +32,7 @@ import { TagsModule } from '@/modules/tags/tags.module';
 import { TempVoiceModule } from '@/modules/temp-voice/temp-voice.module';
 import { TicketsModule } from '@/modules/tickets/tickets.module';
 import { VerificationModule } from '@/modules/verification/verification.module';
+import { VoiceScheduleModule } from '@/modules/voice-schedule/voice-schedule.module';
 import { WelcomeModule } from '@/modules/welcome/welcome.module';
 
 @Module({
@@ -54,6 +55,7 @@ import { WelcomeModule } from '@/modules/welcome/welcome.module';
     PrivacyModule,
     DropsModule,
     TempVoiceModule,
+    VoiceScheduleModule,
     PluginsModule,
     VerificationModule,
     AntiraidModule,

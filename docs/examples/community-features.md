@@ -1,6 +1,6 @@
 # Example: community feature modules
 
-Twenty-three feature modules in `src/modules/`, each built from the concepts in these docs. Setup commands need **Manage Server**, unless noted otherwise.
+Twenty-four feature modules in `src/modules/`, each built from the concepts in these docs. Setup commands need **Manage Server**, unless noted otherwise.
 
 | Module | Members use | Staff set up | Built with |
 | --- | --- | --- | --- |
@@ -28,11 +28,12 @@ Twenty-three feature modules in `src/modules/`, each built from the concepts in 
 | `drops` | Every N messages an airdrop appears. React 🎁 before the draw to enter, and the bot picks random winners who get XP. Flooding doesn't count: one message per member per 5 seconds. `/drops top` | `/drops setup channel every xp [lifetime] [winners]`, `disable`, `list` | [Valkey](../concepts/cache.md) counter + entrant set + `SRANDMEMBER`, draw job, `LevelsService.grant` |
 | `temp-voice` | Join a hub voice channel and the bot creates your own channel in the hub's category (or the `category` you chose) and moves you into it. You are its admin through Discord's own permissions: edit the channel (name, limit, permissions), right-click to disconnect, move, mute or deafen people, and manage its chat. It is deleted when nobody rejoins within `empty_after` minutes of the last person leaving (default 1), or when everyone in it has been muted or deafened for `idle_after` minutes (default 10; 0 = never). Bots don't keep a channel alive. Shortcuts: `/voice name`, `limit`, `kick` (disconnects and blocks), `invite` (lets them in even when locked, and DMs the link), `lock`, `unlock` and `transfer`. Anyone can `/voice claim` once the owner has left. Members with Manage Channels can manage any temp channel | `/tempvoice setup channel [category] [limit] [empty_after] [idle_after]`, `remove`, `list` | `VoiceStateUpdate` (`GuildVoiceStates` intent, not privileged), permission overwrites, a Valkey cooldown on creating channels, close timers as [jobs](../concepts/jobs.md) that are cancelled when someone joins or unmutes and re-check the channel before deleting, and a startup sweep that starts timers for channels emptied while the bot was offline |
 | `reminders` | `/remind in:2h30m text`, `/reminders list` / `cancel`. Works in DMs too | — | [scheduled job](../concepts/jobs.md) |
+| `voice-schedule` | — | `/voiceschedule add [channel] time audio [days] [timezone]`, `list`, `remove id`, `play id`. Plays uploaded mp3, ogg or wav audio in a voice channel at one or more daily times, then leaves. A schedule can use a fixed channel or automatically choose the busiest voice channel. Audio is limited to 1.5 MB. Skips empty channels and servers where the bot is already in a call. Each schedule keeps its own time zone (default `America/Sao_Paulo`) and weekdays (`1` Monday to `7` Sunday, default every day); the bot needs **Connect** and **Speak** in any channel it may use | stored audio in Garage, `@discordjs/voice`, ffmpeg, recurring [job](../concepts/jobs.md) |
 
 Data lives in `drizzle/0003_community_features.sql` and `drizzle/0005_engagement_and_safety.sql`:
 - new tables: `tags`, `suggestions` + `suggestion_votes`, `self_roles`, `reports`, `tickets`, `member_levels` + `level_rewards`, `starboard_entries`, `reminders`, `scheduled_jobs`;
 - each module's channel and setting columns on `guilds`;
-- `temp_bans`, `giveaways` + `giveaway_entries`, `scheduled_posts`, `birthdays`, `feeds`, `custom_commands`, `counting_channels`, `invite_joins`.
+- `temp_bans`, `giveaways` + `giveaway_entries`, `scheduled_posts`, `birthdays`, `feeds`, `custom_commands`, `counting_channels`, `invite_joins`, `voice_schedules`.
 
 **Fetching URLs from members.** Feeds are fetched with `safeFetchText`, which only allows http(s), refuses private, loopback, link-local and Tailscale (`100.64.0.0/10`) addresses (redirects are checked too), and stops after 10 seconds or 2 MB. This prevents SSRF: a member can't point the bot at internal services. DNS rebinding between the check and the request is still possible in theory.
 

@@ -37,7 +37,7 @@ Under the hood it uses a small **Angular-style framework built on decorators** (
 
 **Highlights**
 
-- **30 feature modules**, each self-contained under `src/modules/<feature>/`.
+- **31 feature modules**, each self-contained under `src/modules/<feature>/`.
 - **Fully localized** in `en-US` and `pt-BR`, including the names of slash commands and options.
 - **Durable scheduling**: reminders, giveaways, temp bans and recurring posts are stored as jobs in Postgres, so they survive restarts.
 - **Privacy built in**: `/privacy` lets members erase their data, and a server's data is purged after the bot leaves it.
@@ -52,7 +52,7 @@ Under the hood it uses a small **Angular-style framework built on decorators** (
 | --- | --- | --- |
 | **Moderation & safety** | `moderation`, `honeypot`, `automod`, `antiraid`, `verification`, `reports`, `logs` | Ban/kick/timeout/warn with numbered cases and a mod log, a spam-bot trap channel, Discord AutoMod rules, join-flood lockdowns, account-age verification, user/message reports, and a full server audit log |
 | **Engagement** | `levels`, `starboard`, `drops`, `giveaways`, `counting`, `suggestions`, `birthdays`, `invites` | XP and role rewards, ⭐ starboard, reaction airdrops, giveaways, a counting game, suggestion voting, birthday announcements and invite tracking |
-| **Utilities** | `tags`, `custom-commands`, `reminders`, `scheduled-posts`, `feeds`, `embeds`, `roles`, `tickets`, `welcome`, `temp-voice` | Saved snippets, server-specific slash commands, reminders, recurring announcements, RSS/Atom/YouTube feeds, fixed link previews, self-role pickers, private ticket threads, welcome messages and on-demand voice channels |
+| **Utilities** | `tags`, `custom-commands`, `reminders`, `scheduled-posts`, `feeds`, `embeds`, `roles`, `tickets`, `welcome`, `temp-voice`, `voice-schedule` | Saved snippets, server-specific slash commands, reminders, recurring announcements, RSS/Atom/YouTube feeds, fixed link previews, self-role pickers, private ticket threads, welcome messages, on-demand voice channels and scheduled voice audio |
 | **Platform** | `guilds`, `privacy`, `plugins`, `ping`, `dev` | Server lifecycle and data purging, `/privacy` data erasure, the WASM plugin host, a health check command, and event simulation (development only) |
 
 See [docs/examples/community-features.md](docs/examples/community-features.md) for every command and setting.
@@ -75,7 +75,7 @@ flowchart LR
   subgraph Bot["roboteco process (Node.js)"]
     direction TB
     bootstrap["core/bootstrap<br/>router · intents · health"]
-    modules["Feature modules<br/>(30)"]
+    modules["Feature modules<br/>(31)"]
     scheduler["Job runner<br/>(every 10 s)"]
     plugins["Plugin engine<br/>(Extism worker)"]
     bootstrap --> modules
@@ -143,6 +143,7 @@ flowchart TB
     tickets[tickets]
     welcome[welcome]
     tempvoice[temp-voice]
+    voicesched[voice-schedule]
   end
 
   subgraph platform["⚙️ Platform"]

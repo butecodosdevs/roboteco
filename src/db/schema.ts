@@ -395,6 +395,26 @@ export const tempVoiceChannels = pgTable(
   (table) => [index('temp_voice_owner_idx').on(table.guildId, table.ownerId)],
 );
 
+export const voiceSchedules = pgTable(
+  'voice_schedules',
+  {
+    id: serial('id').primaryKey(),
+    guildId: text('guild_id').notNull(),
+    channelId: text('channel_id'),
+    times: jsonb('times').$type<number[]>().notNull(),
+    daysOfWeek: jsonb('days_of_week').$type<number[]>().notNull(),
+    timezone: text('timezone').notNull().default('America/Sao_Paulo'),
+    storageKey: text('storage_key').notNull(),
+    originalName: text('original_name').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    nextRunAt: timestamp('next_run_at', { withTimezone: true }).notNull(),
+    jobId: integer('job_id'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('voice_schedules_guild_idx').on(table.guildId)],
+);
+
 export const pluginKv = pgTable(
   'plugin_kv',
   {
