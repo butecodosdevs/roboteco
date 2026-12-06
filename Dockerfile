@@ -42,6 +42,8 @@ COPY web ./web
 RUN pnpm build && pnpm prune --prod
 
 FROM node:26.10.0-alpine AS runtime
+# Voice schedules decode mp3, ogg and wav through ffmpeg at playback time.
+RUN apk add --no-cache ffmpeg
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /app/node_modules ./node_modules

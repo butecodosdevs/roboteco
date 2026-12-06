@@ -27,6 +27,7 @@ import { tagsPtBR } from '@/modules/tags/i18n/pt-BR';
 import { tempVoicePtBR } from '@/modules/temp-voice/i18n/pt-BR';
 import { ticketsPtBR } from '@/modules/tickets/i18n/pt-BR';
 import { verificationPtBR } from '@/modules/verification/i18n/pt-BR';
+import { voiceSchedulePtBR } from '@/modules/voice-schedule/i18n/pt-BR';
 import { welcomePtBR } from '@/modules/welcome/i18n/pt-BR';
 import type { Messages } from '../types';
 
@@ -56,6 +57,7 @@ export const ptBR: Messages = {
   privacy: privacyPtBR,
   drops: dropsPtBR,
   tempVoice: tempVoicePtBR,
+  voiceSchedule: voiceSchedulePtBR,
   plugins: pluginsPtBR,
   verification: verificationPtBR,
   antiraid: antiraidPtBR,

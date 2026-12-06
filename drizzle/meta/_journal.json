@@ -134,6 +134,13 @@
       "when": 1795939782412,
       "tag": "0018_log_details",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796525260484,
+      "tag": "0019_voice_schedule",
+      "breakpoints": true
     }
   ]
 }

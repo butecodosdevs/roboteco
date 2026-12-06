@@ -27,6 +27,7 @@ import { tagsEnUS } from '@/modules/tags/i18n/en-US';
 import { tempVoiceEnUS } from '@/modules/temp-voice/i18n/en-US';
 import { ticketsEnUS } from '@/modules/tickets/i18n/en-US';
 import { verificationEnUS } from '@/modules/verification/i18n/en-US';
+import { voiceScheduleEnUS } from '@/modules/voice-schedule/i18n/en-US';
 import { welcomeEnUS } from '@/modules/welcome/i18n/en-US';
 
 // `name` keys are the canonical command/option identifiers that handlers match on.
@@ -56,6 +57,7 @@ export const enUS = {
   privacy: privacyEnUS,
   drops: dropsEnUS,
   tempVoice: tempVoiceEnUS,
+  voiceSchedule: voiceScheduleEnUS,
   plugins: pluginsEnUS,
   verification: verificationEnUS,
   antiraid: antiraidEnUS,

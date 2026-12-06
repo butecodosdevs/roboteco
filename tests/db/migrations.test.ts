@@ -150,6 +150,7 @@ test('a ledger from another build does not make the chain skip or collide', asyn
     // The panel objects did exist under the old name, which is why re-creating
     // them is what produced `42P07`.
     await sql.unsafe('DROP TABLE IF EXISTS "reaction_roles" CASCADE');
+    await sql.unsafe('DROP TABLE IF EXISTS "voice_schedules" CASCADE');
     await sql.unsafe(
       'ALTER TABLE "guilds" DROP COLUMN IF EXISTS "safety_enabled", DROP COLUMN IF EXISTS "safety_timeout_minutes"',
     );
@@ -182,6 +183,7 @@ test('a database that followed the other history converges to the same schema', 
     await sql`delete from drizzle.__drizzle_migrations where created_at > ${productionLedger.panelWhen}`;
     for (const table of [
       'command_usage',
+      'voice_schedules',
       'auth_account',
       'auth_session',
       'auth_user',
