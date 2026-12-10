@@ -23,7 +23,10 @@ export const voiceSchedulePtBR: Messages['voiceSchedule'] = {
       description: 'Dias de 1 (segunda) a 7 (domingo), separados por vírgula. Padrão todos os dias',
     },
     timezone: { name: 'fuso', description: 'Nome do fuso horário, ex.: America/Sao_Paulo' },
-    audio: { name: 'audio', description: 'Arquivo de áudio em mp3, ogg ou wav, até 1,5 MB' },
+    audio: {
+      name: 'audio',
+      description: 'Arquivo de áudio em mp3, ogg ou wav, até 1,5 MB e {maxAudioSeconds} segundos',
+    },
     id: { name: 'id', description: 'Número do áudio agendado' },
   },
   replies: {
@@ -35,6 +38,9 @@ export const voiceSchedulePtBR: Messages['voiceSchedule'] = {
     invalidTimezone: 'Use um nome de fuso horário válido, como America/Sao_Paulo.',
     invalidAudio: 'Envie um arquivo mp3, ogg ou wav, de até 1,5 MB.',
     audioTooLarge: 'Esse áudio tem {size} bytes. O limite é {max} bytes.',
+    audioTooLong: 'Esse áudio tem {duration} segundos. O limite é {max} segundos.',
+    audioDurationUnknown:
+      'Não foi possível determinar a duração do áudio. Envie um arquivo válido.',
     noPermission: 'Preciso de Conectar e Falar em {channel}.',
     tooMany: 'Um servidor pode ter no máximo {max} áudios agendados.',
     none: 'Nenhum áudio agendado.',
