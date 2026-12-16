@@ -142,6 +142,15 @@ jobs:
       - name: Migrate
         run: pnpm db:migrate:runtime
 
+      # Garage is not a service container because its config lives in the repo,
+      # which only exists after checkout. It needs a cluster layout, access key
+      # and bucket before the storage tests can write to S3.
+      - name: Start Garage
+        run: docker compose up -d --wait garage
+
+      - name: Init storage
+        run: pnpm storage:init
+
       # mise exports RUSTUP_TOOLCHAIN, which overrides rust-toolchain.toml, so
       # the wasm32 target it lists has to be added by hand.
       - name: Tests
