@@ -113,8 +113,10 @@ jobs:
       DISCORD_CLIENT_ID: x
       DATABASE_URL: postgres://roboteco:roboteco@localhost:5432/roboteco
       S3_ENDPOINT: http://localhost:3900
-      S3_ACCESS_KEY_ID: x
-      S3_SECRET_ACCESS_KEY: x
+      # Garage only accepts key ids and secrets in its own format, and the
+      # storage bootstrap imports this key into its cluster.
+      S3_ACCESS_KEY_ID: GKe0eaf809415eba6c4491e65b
+      S3_SECRET_ACCESS_KEY: f35c5ac8cf98fe2bcf4605b8b776d1635f2e5b7e9adf815424e291efcde6b3be
       S3_BUCKET: roboteco
     steps:
       - uses: actions/checkout@v4
@@ -141,6 +143,15 @@ jobs:
 
       - name: Migrate
         run: pnpm db:migrate:runtime
+
+      # Garage is not a service container because its config lives in the repo,
+      # which only exists after checkout. It needs a cluster layout, access key
+      # and bucket before the storage tests can write to S3.
+      - name: Start Garage
+        run: docker compose up -d --wait garage
+
+      - name: Init storage
+        run: pnpm storage:init
 
       # mise exports RUSTUP_TOOLCHAIN, which overrides rust-toolchain.toml, so
       # the wasm32 target it lists has to be added by hand.
