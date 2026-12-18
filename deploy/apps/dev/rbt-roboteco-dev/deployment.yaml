@@ -28,7 +28,7 @@ spec:
         runAsNonRoot: true
       initContainers:
         - name: migrate
-          image: registry.giomartins.dev:5000/rbt-roboteco@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: registry.giomartins.dev:5000/rbt-roboteco@sha256:433c9c2df060a4fbff152132b91a287fa7dbee325acf93da073827a2b01a14ad
           imagePullPolicy: IfNotPresent
           command: ["node", "--enable-source-maps", "dist/db/migrate.js"]
           envFrom:
@@ -49,7 +49,7 @@ spec:
               memory: 256Mi
       containers:
         - name: rbt-roboteco
-          image: registry.giomartins.dev:5000/rbt-roboteco@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: registry.giomartins.dev:5000/rbt-roboteco@sha256:433c9c2df060a4fbff152132b91a287fa7dbee325acf93da073827a2b01a14ad
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
