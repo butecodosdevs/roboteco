@@ -44,12 +44,12 @@ spec:
           command: ["node", "--enable-source-maps", "dist/db/migrate.js"]
           envFrom:
             - secretRef:
-                name: rbt-roboteco
+                name: rbt-roboteco-shared
           env:
             - name: NODE_ENV
               value: production
             - name: S3_ENDPOINT
-              value: http://rbt-garage:3900
+              value: http://gio-minio:9000
             - name: S3_BUCKET
               value: roboteco
           resources:
@@ -64,18 +64,16 @@ spec:
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
-                name: rbt-roboteco
+                name: rbt-roboteco-shared
           env:
             - name: NODE_ENV
               value: production
             - name: HEALTH_PORT
               value: "3000"
-            - name: VALKEY_URL
-              value: redis://rbt-valkey:6379
             - name: S3_ENDPOINT
-              value: http://rbt-garage:3900
+              value: http://gio-minio:9000
             - name: S3_REGION
-              value: garage
+              value: us-east-1
             - name: S3_BUCKET
               value: roboteco
             - name: PANEL_URL
