@@ -7,10 +7,6 @@ resources:
   - deployment.yaml
   - service.yaml
   - ingress.yaml
-  - legacy-datastores/postgres.yaml
-  - legacy-datastores/garage.yaml
-  - legacy-datastores/redis.yaml
-  - legacy-datastores/backup.yaml
 
 configMapGenerator:
   - name: rbt-roboteco-web
