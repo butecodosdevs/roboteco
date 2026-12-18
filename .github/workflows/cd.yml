@@ -11,7 +11,7 @@ name: cd
 # and stranger code next to that credential is exactly what must not happen.
 #
 # This workflow builds and publishes, and runs on `vps-arm64` for a physical
-# reason: the registry is `registry.support.svc.cluster.local:5000`, plain HTTP,
+# reason: the registry is `gio-registry.prd.svc.cluster.local:5000`, plain HTTP,
 # no public DNS and no open port. Only from inside the cluster can an image be
 # pushed to it — a GitHub-hosted runner cannot, credentials or not.
 #
@@ -68,7 +68,7 @@ concurrency:
 
 env:
   APP: rbt-roboteco
-  REGISTRY: registry.support.svc.cluster.local:5000
+  REGISTRY: gio-registry.prd.svc.cluster.local:5000
   # The sha the CI approved. In `workflow_run`, `github.sha` is not the commit
   # that fired the event; in `workflow_dispatch` it is the HEAD of the chosen
   # branch. One variable, used for the tag, the push and the commit message, so

@@ -97,7 +97,7 @@ a red one blocked nothing.
 The split is not a preference. `ci.yml` runs on a GitHub runner because this repo
 is public and takes fork PRs: a stranger's code must never run in a pod that has
 the registry credential mounted. `cd.yml` runs on `vps-arm64` because the
-registry is `registry.support.svc.cluster.local:5000` — plain HTTP, no public DNS,
+registry is `gio-registry.prd.svc.cluster.local:5000` — plain HTTP, no public DNS,
 reachable only from inside the cluster. No GitHub runner would push an image
 there. Only commits already on `main` reach that pod.
 
