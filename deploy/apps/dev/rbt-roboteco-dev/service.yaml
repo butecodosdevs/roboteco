@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rbt-roboteco
+  labels:
+    app.kubernetes.io/name: rbt-roboteco
+spec:
+  selector:
+    app.kubernetes.io/name: rbt-roboteco
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

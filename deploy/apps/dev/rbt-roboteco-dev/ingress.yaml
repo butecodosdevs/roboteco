@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rbt-roboteco-ingress
+  labels:
+    app.kubernetes.io/name: rbt-roboteco
+spec:
+  ingressClassName: nic
+  rules:
+    - host: roboteco-dev.giomartins.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rbt-roboteco
+                port:
+                  number: 3000

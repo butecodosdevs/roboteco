@@ -67,7 +67,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APP: roboteco
+  APP: rbt-roboteco
   REGISTRY: registry.support.svc.cluster.local:5000
   # The sha the CI approved. In `workflow_run`, `github.sha` is not the commit
   # that fired the event; in `workflow_dispatch` it is the HEAD of the chosen

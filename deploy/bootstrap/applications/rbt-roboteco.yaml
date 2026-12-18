@@ -1,0 +1,30 @@
+# rbt-roboteco — Production Roboteco bot, panel and dedicated datastores.
+#
+# Hand-declared because the Application already exists in the cluster and owns
+# live resources (PVCs). Applying this file updates spec.source on the same
+# Application (same name and UID) without deleting anything.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rbt-roboteco
+  namespace: argocd
+  labels:
+    giomartins.dev/managed-by: argocd
+    giomartins.dev/layer: workloads
+    giomartins.dev/environment: prd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/butecodosdevs/roboteco.git
+    targetRevision: main
+    path: deploy/apps/prd/rbt-roboteco
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: prd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
