@@ -1,0 +1,3 @@
+# The build inlines the logo and CI compares web/ with a fresh build, so both keep LF everywhere.
+design/assets/*.svg text eol=lf
+web/** text eol=lf

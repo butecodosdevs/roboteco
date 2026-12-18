@@ -3,7 +3,14 @@ import { createHmac } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { after, before, test } from 'node:test';
-import { Client, Collection, GatewayIntentBits } from 'discord.js';
+import {
+  Client,
+  Collection,
+  DiscordAPIError,
+  GatewayIntentBits,
+  PermissionFlagsBits,
+  PermissionsBitField,
+} from 'discord.js';
 
 process.env.DATABASE_URL ??= 'postgres://roboteco:roboteco@localhost:5432/roboteco';
 process.env.S3_ENDPOINT ??= 'http://localhost:3900';
@@ -17,6 +24,8 @@ process.env.PANEL_SECRET ??= 'panel-check-secret-0123456789abcdef';
 process.env.PANEL_URL = 'http://127.0.0.1:4399';
 process.env.PANEL_ALLOWED_EMAILS ??= 'owner@example.com';
 process.env.DISCORD_CLIENT_SECRET ??= 'check-client-secret';
+// The restart route is called for real: without this it would stop the container it runs in.
+delete process.env.ROBOTECO_RESTART;
 // Never touch the real panel/settings.json: this check edits the allowlist on purpose.
 process.env.ROBOTECO_SETTINGS_PATH = `${tmpdir()}/roboteco-panel-check-${process.pid}.json`;
 process.env.ROBOTECO_TOGGLES_PATH = `${tmpdir()}/roboteco-panel-toggles-${process.pid}.json`;
@@ -25,6 +34,8 @@ process.env.ROBOTECO_PLUGIN_STATE_PATH = `${tmpdir()}/roboteco-panel-plugins-${p
 const { inject, panelGateway } = await import('@/core');
 const { startHttpServer } = await import('@/core/http');
 const { PanelModule } = await import('@/modules/panel/panel.module');
+const { PanelStaffService } = await import('@/modules/panel/panel-staff.service');
+const { cache, closeCache } = await import('@/cache');
 const { PanelTogglesService } = await import('@/modules/panel/panel-toggles.service');
 const { PluginPanelRouterService } = await import('@/modules/plugins/plugin-panel-router.service');
 const { CommandHandler } = await import('@/core/command');
@@ -32,8 +43,8 @@ const { PingCommand } = await import('@/modules/ping/commands/ping/ping.command'
 const { MessageFlags } = await import('discord.js');
 const { readFileSync } = await import('node:fs');
 const { liveSetting, writeSettings } = await import('@/core/settings');
-const { authSchema, closeDb, db } = await import('@/db');
-const { eq } = await import('drizzle-orm');
+const { authSchema, closeDb, db, forgetGuildSettings, schema } = await import('@/db');
+const { eq, inArray } = await import('drizzle-orm');
 
 const token = process.env.PANEL_TOKEN;
 const auth = { 'x-panel-token': token ?? '' };
@@ -44,6 +55,9 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 // Two servers the bot "is in", so the guild guard has something to accept and something to refuse.
 const guildA = '100000000000000001';
 const guildB = '100000000000000002';
+// What each Discord account may do in Beta. Nobody is a member of Alpha.
+const roles = new Map<string, bigint>();
+let discordDown = false;
 for (const [id, name] of [
   [guildA, 'Alpha'],
   [guildB, 'Beta'],
@@ -53,7 +67,26 @@ for (const [id, name] of [
     name,
     memberCount: 1,
     iconURL: () => null,
-    members: { cache: new Collection() },
+    ownerId: 'nobody',
+    channels: { cache: new Collection() },
+    roles: { cache: new Collection() },
+    members: {
+      cache: new Collection(),
+      fetch: async ({ user }: { user: string }) => {
+        if (discordDown) throw new Error('discord is down');
+        const permissions = id === guildB ? roles.get(user) : undefined;
+        if (permissions === undefined)
+          throw new DiscordAPIError(
+            { code: 10007, message: 'Unknown Member' },
+            10007,
+            404,
+            'GET',
+            '',
+            { body: undefined, files: undefined },
+          );
+        return { permissions: new PermissionsBitField(permissions) };
+      },
+    },
   });
 }
 let server: ReturnType<typeof startHttpServer>;
@@ -74,6 +107,7 @@ before(async () => {
     owners: { ban: 'ModerationModule', rank: 'LevelsModule', ping: 'PingModule' },
     publish: async () => assert.fail('nothing in this file publishes to Discord'),
   });
+  inject(PanelStaffService).attach(client);
   server = startHttpServer(client, 4399);
 });
 
@@ -82,6 +116,7 @@ after(async () => {
   await client.destroy();
   rmSync(process.env.ROBOTECO_SETTINGS_PATH ?? '', { force: true });
   rmSync(process.env.ROBOTECO_TOGGLES_PATH ?? '', { force: true });
+  await closeCache();
   await closeDb();
 });
 
@@ -92,7 +127,12 @@ const forge = (sessionToken: string) =>
       .digest('base64')}`,
   )}`;
 
-const session = async (id: string, email: string, verified = true) => {
+const session = async (
+  id: string,
+  email: string,
+  verified = true,
+  permissions: bigint = PermissionFlagsBits.ManageGuild,
+) => {
   await db
     .insert(authSchema.authUsers)
     .values({ id: `u_${id}`, name: id, email, emailVerified: verified })
@@ -106,7 +146,17 @@ const session = async (id: string, email: string, verified = true) => {
       expiresAt: new Date(Date.now() + 3_600_000),
     })
     .onConflictDoNothing();
+  await db
+    .insert(authSchema.authAccounts)
+    .values({ id: `a_${id}`, accountId: `d_${id}`, providerId: 'discord', userId: `u_${id}` })
+    .onConflictDoNothing();
+  roles.set(`d_${id}`, permissions);
+  await cache.del(`panel:staff:d_${id}`);
   return forge(`check-session-${id}-0123456789`);
+};
+const signOut = async (id: string) => {
+  await db.delete(authSchema.authUsers).where(eq(authSchema.authUsers.id, `u_${id}`));
+  await cache.del(`panel:staff:d_${id}`);
 };
 
 test('health answers before the gateway connects', async () => {
@@ -145,7 +195,13 @@ test('the panel html is public and the session gate refuses without one', async 
 test('a guild the bot is not in is refused', async () => {
   // The review reproduced this: the guild came from the query string and was used unchecked, so
   // any panel user could read another server's cases and their private reason.
-  for (const path of ['/api/panel', '/api/panel/commands', '/api/panel/usage']) {
+  for (const path of [
+    '/api/panel',
+    '/api/panel/commands',
+    '/api/panel/usage',
+    '/api/panel/moderation',
+    '/api/panel/modules',
+  ]) {
     assert.equal(
       (await fetch(`${base}${path}?guild=999999999999999999`, { headers: auth })).status,
       404,
@@ -399,4 +455,195 @@ test('the password route is gone and Discord is the only provider', async () => 
 test('static files are limited to the web folder', async () => {
   assert.equal((await fetch(`${base}/../package.json`)).status, 404, 'no path traversal');
   assert.equal((await fetch(`${base}/server.js`)).status, 404, 'only known extensions');
+});
+
+test('administrators change, moderators read, the rest stay out', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const people: [string, bigint, 'admin' | 'moderator' | null][] = [
+    ['administrator', PermissionFlagsBits.Administrator, 'admin'],
+    ['manager', PermissionFlagsBits.ManageGuild, 'admin'],
+    ['timeouts', PermissionFlagsBits.ModerateMembers, 'moderator'],
+    ['kicks', PermissionFlagsBits.KickMembers, 'moderator'],
+    ['bans', PermissionFlagsBits.BanMembers, 'moderator'],
+    ['helper', PermissionFlagsBits.ManageMessages, null],
+    ['member', PermissionFlagsBits.SendMessages, null],
+  ];
+  const empty = '{"commands":[],"enabled":false}';
+  // Bodies that change nothing, so an administrator's answer proves the gate opened and no more.
+  const requests: [string, string, string | undefined, number, number][] = [
+    ['GET', 'guilds', undefined, 200, 200],
+    ['GET', `moderation?guild=${guildB}`, undefined, 200, 200],
+    ['GET', `modules?guild=${guildB}`, undefined, 200, 200],
+    ['PUT', `modules?guild=${guildB}`, '{"id":"none","on":true}', 400, 403],
+    ['GET', `plugins?guild=${guildB}`, undefined, 200, 200],
+    ['GET', `commands?guild=${guildB}`, undefined, 200, 200],
+    ['GET', 'settings', undefined, 200, 403],
+    ['GET', 'auth/access', undefined, 200, 403],
+    ['PUT', 'auth/access', '{"emails":["owner@example.com"]}', 200, 403],
+    ['PUT', 'settings', '{"LOG_LEVEL":"info"}', 200, 403],
+    ['PATCH', 'settings', '{"LOG_LEVEL":"info"}', 200, 403],
+    ['POST', 'settings', '{"action":"restart"}', 200, 403],
+    ['PUT', `commands?guild=${guildB}`, empty, 200, 403],
+    ['PUT', `plugins/hello/commands?guild=${guildB}`, empty, 400, 403],
+    ['PUT', `plugins/hello?guild=${guildB}`, '{"permissions":[]}', 400, 403],
+    ['DELETE', `plugins/hello?guild=${guildB}`, undefined, 405, 403],
+  ];
+  for (const [id, permissions, level] of people) {
+    const cookie = await session(id, 'owner@example.com', true, permissions);
+    for (const [method, path, body, admin, moderator] of requests) {
+      const response = await fetch(`${base}/api/panel/${path}`, {
+        method,
+        headers: { cookie, ...(body && { 'content-type': 'application/json' }) },
+        body,
+      });
+      const expected = level === 'admin' ? admin : level === 'moderator' ? moderator : 401;
+      assert.equal(response.status, expected, `${id}: ${method} ${path}`);
+    }
+    await signOut(id);
+  }
+});
+
+test('an administrator changes modules only in servers they administer', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session('modules', 'owner@example.com');
+  const put = (guild: string, body: unknown, headers: Record<string, string> = { cookie }) =>
+    fetch(`${base}/api/panel/modules?guild=${guild}`, {
+      method: 'PUT',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const read = async (guild: string) =>
+    (await (
+      await fetch(`${base}/api/panel/modules?guild=${guild}`, { headers: { cookie } })
+    ).json()) as { editable: boolean; modules: { id: string; on: boolean }[] };
+  const on = async (guild: string) =>
+    (await read(guild)).modules.find((m) => m.id === 'safety')?.on;
+  const change = { id: 'safety', on: true };
+  try {
+    const refused = await put(guildA, change);
+    assert.equal(refused.status, 403, 'an administrator of Beta is nobody in Alpha');
+    assert.deepEqual(await refused.json(), { error: 'not_admin_here' });
+    assert.equal(await on(guildA), false);
+    assert.equal((await read(guildA)).editable, false);
+
+    assert.equal((await put(guildB, change)).status, 200);
+    assert.equal(await on(guildB), true);
+    assert.equal((await read(guildB)).editable, true);
+
+    for (const body of [
+      {},
+      { id: 'safety' },
+      { id: 'safety', on: 1 },
+      { ...change, channel: null },
+    ])
+      assert.equal((await put(guildB, body)).status, 400, JSON.stringify(body));
+    assert.equal((await put(guildB, { id: 'tickets', on: true })).status, 400);
+
+    assert.equal(await on(guildB), true);
+  } finally {
+    await db.delete(schema.guilds).where(inArray(schema.guilds.id, [guildA, guildB]));
+    for (const guild of [guildA, guildB]) {
+      forgetGuildSettings(guild);
+      await cache.del(`panel:staff:d_modules:${guild}`, `panel:staff:d_modules-mod:${guild}`);
+    }
+    await signOut('modules');
+  }
+});
+
+test('a moderator can still sign out', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session(
+    'leaving',
+    'owner@example.com',
+    true,
+    PermissionFlagsBits.BanMembers,
+  );
+  const ask = async (path: string, method = 'GET') =>
+    (await fetch(`${base}/api/panel/${path}`, { method, headers: { cookie } })).status;
+  assert.equal(await ask('guilds'), 200);
+  assert.equal(await ask('auth/logout', 'POST'), 200);
+  assert.equal(await ask('guilds'), 401);
+  await signOut('leaving');
+});
+
+test('an administrator demoted to moderator loses the changes, not the panel', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session('lowered', 'owner@example.com');
+  const ask = async (path: string) =>
+    (await fetch(`${base}/api/panel/${path}`, { headers: { cookie } })).status;
+  assert.equal(await ask('settings'), 200);
+  roles.set('d_lowered', PermissionFlagsBits.KickMembers);
+  await cache.del('panel:staff:d_lowered');
+  assert.equal(await ask('settings'), 403);
+  assert.equal(await ask('guilds'), 200);
+  await signOut('lowered');
+});
+
+test('the login screen learns why a session was refused', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const status = async (cookie: string) =>
+    (await (await fetch(`${base}/api/panel/auth/status`, { headers: { cookie } })).json()) as {
+      authenticated: boolean;
+      refusal: string | null;
+      user: unknown;
+    };
+  const member = await status(await session('plain', 'owner@example.com', true, 0n));
+  assert.equal(member.authenticated, false);
+  assert.equal(member.refusal, 'not_staff');
+  assert.equal(member.user, null);
+  await signOut('plain');
+
+  const stranger = await status(await session('stranger', 'stranger@example.com', true, 0n));
+  assert.equal(stranger.refusal, null, 'someone never invited learns nothing about staff');
+  await signOut('stranger');
+});
+
+test('someone demoted, or who left every server, loses the panel', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session('demoted', 'owner@example.com');
+  const ask = async () => (await fetch(`${base}/api/panel/guilds`, { headers: { cookie } })).status;
+  assert.equal(await ask(), 200);
+  const ttl = await cache.ttl('panel:staff:d_demoted');
+  assert.ok(ttl > 0 && ttl <= 60, `the answer expires (${ttl}s)`);
+
+  roles.set('d_demoted', PermissionFlagsBits.SendMessages);
+  await cache.del('panel:staff:d_demoted');
+  assert.equal(await ask(), 401);
+
+  roles.delete('d_demoted');
+  await cache.del('panel:staff:d_demoted');
+  assert.equal(await ask(), 401);
+  await signOut('demoted');
+});
+
+test('when Discord cannot answer nobody gets in, and the next try asks again', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session('outage', 'owner@example.com');
+  const ask = async () => (await fetch(`${base}/api/panel/guilds`, { headers: { cookie } })).status;
+  discordDown = true;
+  try {
+    assert.equal(await ask(), 401);
+  } finally {
+    discordDown = false;
+  }
+  assert.equal(await ask(), 200, 'the failure was not remembered');
+  await signOut('outage');
+});
+
+test('a session without a Discord account is refused', async () => {
+  writeSettings({ PANEL_ALLOWED_EMAILS: 'owner@example.com' });
+  const cookie = await session('orphan', 'owner@example.com');
+  await db.delete(authSchema.authAccounts).where(eq(authSchema.authAccounts.userId, 'u_orphan'));
+  assert.equal((await fetch(`${base}/api/panel/guilds`, { headers: { cookie } })).status, 401);
+  await signOut('orphan');
+});
+
+test('the token header still works for scripts', async () => {
+  assert.equal((await fetch(`${base}/api/panel/guilds`, { headers: auth })).status, 200);
+});
+
+test('before the bot is connected the answer is to wait', async () => {
+  await session('early', 'owner@example.com');
+  assert.equal(await new PanelStaffService().check('u_early'), 'starting');
+  await signOut('early');
 });
