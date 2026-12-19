@@ -13,10 +13,12 @@ import { canSpeak } from '../../voice-player.service';
 import {
   audioExtension,
   defaultTimezone,
+  formatAudioDuration,
   formatAudioName,
   formatTimes,
   isValidTimezone,
   maxAudioBytes,
+  maxAudioSeconds,
   maxVoiceSchedules,
   nextRunAt,
   parseDays,
@@ -31,7 +33,9 @@ import {
     .addStringOption((opt) =>
       localize(opt, 'voiceSchedule.options.time').setRequired(true).setMaxLength(119),
     )
-    .addAttachmentOption((opt) => localize(opt, 'voiceSchedule.options.audio').setRequired(true))
+    .addAttachmentOption((opt) =>
+      localize(opt, 'voiceSchedule.options.audio', { maxAudioSeconds }).setRequired(true),
+    )
     .addChannelOption((opt) =>
       localize(opt, 'voiceSchedule.options.channel')
         .addChannelTypes(ChannelType.GuildVoice)
@@ -87,8 +91,24 @@ export class AddSubcommand {
     let created: VoiceSchedule | undefined;
     let jobId: number | undefined;
     try {
-      stored = await this.schedules.storeAudio(interaction.guildId, audio);
-      if (!stored) return interaction.editReply(card(tr('voiceSchedule.replies.invalidAudio')));
+      const result = await this.schedules.storeAudio(interaction.guildId, audio);
+      if (result.kind === 'too-long') {
+        return interaction.editReply(
+          card(
+            tr('voiceSchedule.replies.audioTooLong', {
+              duration: formatAudioDuration(result.durationSeconds, interaction.locale),
+              max: maxAudioSeconds,
+            }),
+          ),
+        );
+      }
+      if (result.kind === 'unknown-duration') {
+        return interaction.editReply(card(tr('voiceSchedule.replies.audioDurationUnknown')));
+      }
+      if (result.kind !== 'stored') {
+        return interaction.editReply(card(tr('voiceSchedule.replies.invalidAudio')));
+      }
+      stored = result.audio;
 
       const next = nextRunAt({ times, daysOfWeek: days, timezone }, new Date());
       created = await this.schedules.create({

@@ -1,4 +1,9 @@
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import {
   type Attachment,
   ChannelType,
@@ -12,6 +17,8 @@ import { cancelJob, Injectable } from '@/core';
 import { db, schema } from '@/db';
 import { logger } from '@/logger';
 import { deleteObject, putObject } from '@/storage';
+
+const execFileAsync = promisify(execFile);
 
 export type VoiceSchedule = typeof schema.voiceSchedules.$inferSelect;
 export type NewVoiceSchedule = Pick<
@@ -30,8 +37,11 @@ export type NewVoiceSchedule = Pick<
 
 export const maxVoiceSchedules = 10;
 export const maxAudioBytes = 1_572_864;
+export const maxAudioSeconds = 10;
+export const maxAudioProbeSeconds = 10.5;
 export const defaultTimezone = 'America/Sao_Paulo';
 export const allDays = [1, 2, 3, 4, 5, 6, 7];
+const ffprobeTimeoutMs = 10_000;
 const extensions = ['mp3', 'ogg', 'wav'] as const;
 const contentTypeByExtension: Record<string, string> = {
   mp3: 'audio/mpeg',
@@ -55,6 +65,12 @@ export interface StoredAudio {
   originalName: string;
   sizeBytes: number;
 }
+
+export type StoreAudioResult =
+  | { kind: 'stored'; audio: StoredAudio; durationSeconds: number }
+  | { kind: 'invalid' }
+  | { kind: 'too-long'; durationSeconds: number }
+  | { kind: 'unknown-duration' };
 
 interface LocalDate {
   year: number;
@@ -227,6 +243,50 @@ export function audioExtension(contentType: string | null, name: string): string
   return extensions.includes(extension as (typeof extensions)[number]) ? extension : undefined;
 }
 
+export function parseFfprobeDuration(output: string): number | undefined {
+  const text = output.trim();
+  if (!text) return undefined;
+  const value = Number(text);
+  return Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+export function formatAudioDuration(seconds: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(seconds);
+}
+
+async function probeAudioDuration(
+  body: Uint8Array,
+  extension: string,
+): Promise<number | undefined> {
+  const directory = await mkdtemp(join(tmpdir(), 'roboteco-voice-'));
+  const file = join(directory, `audio.${extension}`);
+  try {
+    await writeFile(file, body);
+    const { stdout } = await execFileAsync(
+      'ffprobe',
+      [
+        '-v',
+        'error',
+        '-f',
+        extension,
+        '-protocol_whitelist',
+        'file',
+        '-show_entries',
+        'format=duration',
+        '-of',
+        'default=noprint_wrappers=1:nokey=1',
+        file,
+      ],
+      { shell: false, timeout: ffprobeTimeoutMs, windowsHide: true },
+    );
+    return parseFfprobeDuration(stdout);
+  } catch {
+    return undefined;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 export function formatWeekdays(days: number[], locale: string): string {
   const format = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
   return days.map((day) => format.format(new Date(Date.UTC(2024, 0, day)))).join(', ');
@@ -338,15 +398,15 @@ export class VoiceScheduleService {
     }
   }
 
-  async storeAudio(guildId: string, attachment: Attachment): Promise<StoredAudio | undefined> {
+  async storeAudio(guildId: string, attachment: Attachment): Promise<StoreAudioResult> {
     const extension = audioExtension(attachment.contentType, attachment.name);
-    if (!extension || attachment.size > maxAudioBytes) return undefined;
+    if (!extension || attachment.size > maxAudioBytes) return { kind: 'invalid' };
 
     const response = await fetch(attachment.url, { signal: AbortSignal.timeout(20_000) });
     if (!response.ok) throw new Error(`Audio download failed with ${response.status}`);
     const contentLength = Number(response.headers.get('content-length'));
-    if (Number.isFinite(contentLength) && contentLength > maxAudioBytes) return undefined;
-    if (!response.body) return undefined;
+    if (Number.isFinite(contentLength) && contentLength > maxAudioBytes) return { kind: 'invalid' };
+    if (!response.body) return { kind: 'invalid' };
 
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
@@ -358,7 +418,7 @@ export class VoiceScheduleService {
       total += value.byteLength;
       if (total > maxAudioBytes) {
         await reader.cancel();
-        return undefined;
+        return { kind: 'invalid' };
       }
       chunks.push(value);
     }
@@ -368,12 +428,20 @@ export class VoiceScheduleService {
       body.set(chunk, offset);
       offset += chunk.byteLength;
     }
-    if (body.byteLength > maxAudioBytes) return undefined;
+    if (body.byteLength > maxAudioBytes) return { kind: 'invalid' };
+
+    const durationSeconds = await probeAudioDuration(body, extension);
+    if (durationSeconds === undefined) return { kind: 'unknown-duration' };
+    if (durationSeconds > maxAudioProbeSeconds) return { kind: 'too-long', durationSeconds };
 
     const storageKey = `voice-schedule/${guildId}/${randomUUID()}.${extension}`;
     const contentType = contentTypeByExtension[extension] ?? 'application/octet-stream';
     await putObject(storageKey, body, contentType);
-    return { storageKey, originalName: attachment.name, sizeBytes: body.byteLength };
+    return {
+      kind: 'stored',
+      audio: { storageKey, originalName: attachment.name, sizeBytes: body.byteLength },
+      durationSeconds,
+    };
   }
 
   async deleteAudio(storageKey: string): Promise<void> {

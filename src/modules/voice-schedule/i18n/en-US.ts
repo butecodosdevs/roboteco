@@ -15,7 +15,10 @@ export const voiceScheduleEnUS = {
       description: 'Days from 1 (Monday) to 7 (Sunday), comma separated. Default every day',
     },
     timezone: { name: 'timezone', description: 'Time zone name, e.g. America/Sao_Paulo' },
-    audio: { name: 'audio', description: 'Audio file in mp3, ogg or wav, up to 1.5 MB' },
+    audio: {
+      name: 'audio',
+      description: 'Audio file in mp3, ogg or wav, up to 1.5 MB and {maxAudioSeconds} seconds',
+    },
     id: { name: 'id', description: 'Scheduled audio number' },
   },
   replies: {
@@ -26,6 +29,8 @@ export const voiceScheduleEnUS = {
     invalidTimezone: 'Use a valid time zone name, like America/Sao_Paulo.',
     invalidAudio: 'Send an mp3, ogg or wav file, up to 1.5 MB.',
     audioTooLarge: 'That audio is {size} bytes. The maximum is {max} bytes.',
+    audioTooLong: 'That audio is {duration} seconds long. The maximum is {max} seconds.',
+    audioDurationUnknown: 'I could not determine the audio duration. Send a valid audio file.',
     noPermission: 'I need Connect and Speak in {channel}.',
     tooMany: 'A server can have at most {max} scheduled audio files.',
     none: 'No audio is scheduled.',

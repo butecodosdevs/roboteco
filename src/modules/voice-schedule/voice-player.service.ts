@@ -21,10 +21,17 @@ import {
 import { Injectable } from '@/core';
 import { logger, reportError } from '@/logger';
 import { getObject } from '@/storage';
-import { pickBusiestChannel, type VoiceSchedule } from './voice-schedule.service';
+import { maxAudioSeconds, pickBusiestChannel, type VoiceSchedule } from './voice-schedule.service';
 
 const readyTimeoutMs = 20_000;
-const maxPlaybackMs = 15 * 60_000;
+const playbackGraceSeconds = 10;
+const playbackWatchdogMs = (maxAudioSeconds + playbackGraceSeconds) * 1_000;
+
+export const voiceApi = {
+  createAudioPlayer,
+  createAudioResource,
+  joinVoiceChannel,
+};
 
 export type PlayOutcome =
   | 'started'
@@ -107,26 +114,30 @@ export class VoicePlayerService {
       logger.debug({ report: generateDependencyReport() }, 'Voice playback dependencies');
     }
 
-    const connection = joinVoiceChannel({
+    const connection = voiceApi.joinVoiceChannel({
       channelId: channel.id,
       guildId: schedule.guildId,
       adapterCreator: guild.voiceAdapterCreator,
       selfDeaf: true,
       selfMute: false,
     });
-    const player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Stop } });
-    const resource = createAudioResource(
+    const player = voiceApi.createAudioPlayer({
+      behaviors: { noSubscriber: NoSubscriberBehavior.Stop },
+    });
+    const resource = voiceApi.createAudioResource(
       Readable.from([Buffer.from(body)], { objectMode: false }),
       { inputType: StreamType.Arbitrary },
     );
 
     let finished = false;
     let hasPlayed = false;
-    const watchdog = AbortSignal.timeout(maxPlaybackMs);
-    const finish = (error?: unknown) => {
+    let watchdog: AbortSignal | undefined;
+    let cutoffTimer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (error?: unknown, stopPlayer = false) => {
       if (finished) return;
       finished = true;
-      watchdog.removeEventListener('abort', onWatchdog);
+      watchdog?.removeEventListener('abort', onWatchdog);
+      clearTimeout(cutoffTimer);
       if (error) {
         reportError(
           error,
@@ -134,37 +145,41 @@ export class VoicePlayerService {
           'Voice schedule playback failed',
         );
       }
-      if (hasPlayed) player.stop(true);
+      if (stopPlayer && hasPlayed) player.stop(true);
       connection.destroy();
       this.activeGuilds.delete(schedule.guildId);
     };
-    const onWatchdog = () => finish();
-    watchdog.addEventListener('abort', onWatchdog, { once: true });
+    const onWatchdog = () => finish(undefined, true);
 
     connection.on('stateChange', (previous, next) => {
       logger.debug(
         { scheduleId: schedule.id, previous: previous.status, next: next.status },
         'Voice connection state changed',
       );
-      if (next.status === VoiceConnectionStatus.Disconnected) finish();
+      if (next.status === VoiceConnectionStatus.Disconnected) finish(undefined, true);
     });
     player.on('stateChange', (previous, next) => {
       logger.debug(
         { scheduleId: schedule.id, previous: previous.status, next: next.status },
         'Voice player state changed',
       );
-      if (next.status === AudioPlayerStatus.Playing) hasPlayed = true;
+      if (next.status === AudioPlayerStatus.Playing && !hasPlayed) {
+        hasPlayed = true;
+        cutoffTimer = setTimeout(() => player.stop(true), maxAudioSeconds * 1_000);
+      }
       if (next.status === AudioPlayerStatus.Idle && hasPlayed) finish();
     });
-    player.on('error', (error) => finish(error));
-    resource.playStream.on('error', (error) => finish(error));
+    player.on('error', (error) => finish(error, true));
+    resource.playStream.on('error', (error) => finish(error, true));
 
     try {
       await entersState(connection, VoiceConnectionStatus.Ready, readyTimeoutMs);
+      watchdog = AbortSignal.timeout(playbackWatchdogMs);
+      watchdog.addEventListener('abort', onWatchdog, { once: true });
       connection.subscribe(player);
       player.play(resource);
     } catch (error) {
-      finish(error);
+      finish(error, true);
       throw error;
     }
     return { outcome: 'started', channelId: channel.id };

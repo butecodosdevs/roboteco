@@ -54,12 +54,12 @@ export function translator(locale: Locale | string) {
 }
 
 /** Excludes the default locale, which builders take via `setName` / `setDescription`. */
-export function localizations(key: MessageKey): LocalizationMap {
+export function localizations(key: MessageKey, vars?: Vars): LocalizationMap {
   const map: LocalizationMap = {};
   for (const [locale, messages] of Object.entries(locales) as [Locale, Messages][]) {
     if (locale === defaultLocale) continue;
     const text = lookup(messages, key);
-    if (text) map[locale] = text;
+    if (text) map[locale] = vars ? interpolate(text, vars) : text;
   }
   return map;
 }
@@ -71,13 +71,17 @@ interface Localizable {
   setDescriptionLocalizations(localizations: LocalizationMap | null): unknown;
 }
 
-export function localize<B extends Localizable>(builder: B, prefix: LocalizablePrefix): B {
+export function localize<B extends Localizable>(
+  builder: B,
+  prefix: LocalizablePrefix,
+  vars?: Vars,
+): B {
   const name = `${prefix}.name` as MessageKey;
   const description = `${prefix}.description` as MessageKey;
   builder.setName(t(defaultLocale, name));
   builder.setNameLocalizations(localizations(name));
-  builder.setDescription(t(defaultLocale, description));
-  builder.setDescriptionLocalizations(localizations(description));
+  builder.setDescription(t(defaultLocale, description, vars));
+  builder.setDescriptionLocalizations(localizations(description, vars));
   return builder;
 }
 
